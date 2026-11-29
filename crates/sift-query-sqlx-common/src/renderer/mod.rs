@@ -14,7 +14,7 @@ mod sum;
 pub use aggregate::summary_output_type;
 use aggregate::{render_aggregate, supports_aggregate};
 use cursor::render_cursor;
-pub(crate) use predicate::like_pattern;
+pub(crate) use predicate::{custom_placeholder_indices, like_pattern};
 use predicate::render_arena;
 
 use crate::template::{RenderRequest, render_cached};

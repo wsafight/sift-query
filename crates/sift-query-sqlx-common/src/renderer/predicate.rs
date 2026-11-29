@@ -112,11 +112,7 @@ fn render_condition(
         Operator::AlwaysTrue => Ok("1 = 1".to_owned()),
         Operator::AlwaysFalse => Ok("1 = 0".to_owned()),
         Operator::Custom(operator) => {
-            let mut output = operator.template().replace("{field}", column);
-            for (index, value) in condition.values.iter().enumerate() {
-                output = output.replace(&format!("{{{index}}}"), state.bind(value.clone()));
-            }
-            Ok(output)
+            render_custom_template(operator.template(), column, &condition.values, state)
         }
         Operator::StartWith
         | Operator::EndWith
@@ -179,6 +175,66 @@ fn render_condition(
             "operator is not supported by this SQL dialect".to_owned(),
         )),
     }
+}
+
+pub(crate) fn custom_placeholder_indices(template: &str) -> Result<Vec<usize>, RenderError> {
+    let mut indices = Vec::new();
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        let after_open = &rest[open + 1..];
+        let Some(close) = after_open.find('}') else {
+            break;
+        };
+        let token = &after_open[..close];
+        if !token.is_empty() && token.bytes().all(|byte| byte.is_ascii_digit()) {
+            let index = token.parse::<usize>().map_err(|_| {
+                RenderError::InvalidCondition(format!("invalid custom placeholder {{{token}}}"))
+            })?;
+            indices.push(index);
+        }
+        rest = &after_open[close + 1..];
+    }
+    Ok(indices)
+}
+
+fn render_custom_template(
+    template: &str,
+    column: &str,
+    values: &[ScalarValue],
+    state: &mut State,
+) -> Result<String, RenderError> {
+    let mut output = String::with_capacity(template.len() + column.len());
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        output.push_str(&rest[..open]);
+        let after_open = &rest[open + 1..];
+        let Some(close) = after_open.find('}') else {
+            output.push_str(&rest[open..]);
+            rest = "";
+            break;
+        };
+        let token = &after_open[..close];
+        if token == "field" {
+            output.push_str(column);
+        } else if !token.is_empty() && token.bytes().all(|byte| byte.is_ascii_digit()) {
+            let index = token.parse::<usize>().map_err(|_| {
+                RenderError::InvalidCondition(format!("invalid custom placeholder {{{token}}}"))
+            })?;
+            let value = values.get(index).ok_or_else(|| {
+                RenderError::InvalidCondition(format!(
+                    "custom operator placeholder {{{index}}} out of range"
+                ))
+            })?;
+            output.push_str(state.bind(value.clone()));
+        } else {
+            output.push('{');
+            output.push_str(token);
+            output.push('}');
+        }
+        rest = &after_open[close + 1..];
+    }
+    output.push_str(rest);
+    Ok(output)
 }
 
 fn escape_like(value: &str) -> String {

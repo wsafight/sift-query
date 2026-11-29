@@ -169,10 +169,18 @@ impl PgSiftQuery {
     where
         E: SearchEntity + Unpin + for<'row> FromRow<'row, PgRow>,
     {
-        let query = query.into_user_query(&self.policy)?;
-        sift_query_core::QueryPlan::new(&query, scope, sift_query_core::QueryTarget::TypedPage)?;
+        self.validate_external_strategy()?;
+        let plan = self.resolve_plan(
+            query,
+            scope,
+            sift_query_core::QueryTarget::TypedPage,
+            "search_rls",
+        )?;
+        if plan.force_empty {
+            return Ok(Page::empty());
+        }
         let mut transaction = self.begin_rls(context, self.execution.timeout).await?;
-        let page = transaction.search(&query, scope).await?;
+        let page = transaction.search_plan(&plan).await?;
         transaction.finish().await?;
         Ok(page)
     }
@@ -284,6 +292,27 @@ impl PgRlsTransaction {
         } else {
             Ok(())
         }
+    }
+    async fn search_plan<E>(
+        &mut self,
+        plan: &sift_query_core::QueryPlan<E>,
+    ) -> Result<Page<E>, PgSearchError>
+    where
+        E: SearchEntity + Unpin + for<'row> FromRow<'row, PgRow>,
+    {
+        self.usable()?;
+        self.poisoned = true;
+        let connection = self.connection.as_mut().ok_or_else(context_error)?;
+        let result = timeout_at(
+            self.deadline,
+            self.executor
+                .search_plan_on(connection, plan, None, "search_rls"),
+        )
+        .await
+        .map_err(|_| PgSearchError::Timeout(TimeoutStage::ListQuery))
+        .and_then(|result| result);
+        self.poisoned = result.is_err();
+        result
     }
     pub async fn search<E>(
         &mut self,

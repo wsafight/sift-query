@@ -59,55 +59,90 @@ impl PgSiftQuery {
                     QueryTarget::TypedPage,
                     "search_on",
                 )?;
-                if plan.force_empty {
-                    return Ok(empty_page());
-                }
-                let partition = self.extensions.resolve_partition(&plan, "search_on")?;
-                let list = (plan.paging.size > 0)
-                    .then(|| {
-                        self.render(
-                            &plan,
-                            "search_on",
-                            "list",
-                            partition.as_deref(),
-                            RenderRequest::List,
-                        )
-                    })
-                    .transpose()?
-                    .map(prepare)
-                    .transpose()?;
-                let cluster = prepare(self.render(
-                    &plan,
-                    "search_on",
-                    "cluster",
-                    partition.as_deref(),
-                    RenderRequest::Cluster(options),
-                )?)?;
-                let deadline = self.deadline::<E>();
-                let data = match list {
-                    Some(list) => {
-                        fetch_typed_external(connection, list, deadline, TimeoutStage::ListQuery)
-                            .await?
-                    }
-                    None => Vec::new(),
-                };
-                let (total_count, summaries) =
-                    fetch_cluster_external(connection, cluster, options, E::META, deadline).await?;
-                let next_cursor = if data.len() == plan.paging.size as usize {
-                    self.entity_cursor(&plan, data.last())?
-                } else {
-                    None
-                };
-                Ok(Page {
-                    data,
-                    total_count,
-                    summaries,
-                    next_cursor,
-                })
+                self.execute_plan_on(connection, &plan, options, "search_on")
+                    .await
             },
             |page| page.data.len(),
         )
         .await
+    }
+
+    pub(crate) async fn search_plan_on<E>(
+        &self,
+        connection: &mut PgConnection,
+        plan: &sift_query_core::QueryPlan<E>,
+        options: Option<&SearchOptions<E>>,
+        operation: &'static str,
+    ) -> Result<Page<E>, PgSearchError>
+    where
+        E: SearchEntity + Send + Unpin + for<'row> FromRow<'row, PgRow>,
+    {
+        self.observe::<E, _>(
+            operation,
+            async {
+                self.validate_external_strategy()?;
+                self.execute_plan_on(connection, plan, options, operation)
+                    .await
+            },
+            |page| page.data.len(),
+        )
+        .await
+    }
+
+    async fn execute_plan_on<E>(
+        &self,
+        connection: &mut PgConnection,
+        plan: &sift_query_core::QueryPlan<E>,
+        options: Option<&SearchOptions<E>>,
+        operation: &'static str,
+    ) -> Result<Page<E>, PgSearchError>
+    where
+        E: SearchEntity + Send + Unpin + for<'row> FromRow<'row, PgRow>,
+    {
+        if plan.force_empty {
+            return Ok(empty_page());
+        }
+        let partition = self.extensions.resolve_partition(plan, operation)?;
+        let list = (plan.paging.size > 0)
+            .then(|| {
+                self.render(
+                    plan,
+                    operation,
+                    "list",
+                    partition.as_deref(),
+                    RenderRequest::List,
+                )
+            })
+            .transpose()?
+            .map(prepare)
+            .transpose()?;
+        let cluster = prepare(self.render(
+            plan,
+            operation,
+            "cluster",
+            partition.as_deref(),
+            RenderRequest::Cluster(options),
+        )?)?;
+        let deadline = self.deadline::<E>();
+        let data = match list {
+            Some(list) => {
+                fetch_typed_external(connection, list, deadline, TimeoutStage::ListQuery).await?
+            }
+            None => Vec::new(),
+        };
+        let (total_count, summaries) =
+            fetch_cluster_external(connection, cluster, options, E::META, deadline).await?;
+        let next_cursor = if data.len() == plan.paging.size as usize {
+            self.entity_cursor(plan, data.last())?
+        } else {
+            None
+        };
+        Ok(Page {
+            data,
+            total_count,
+            summaries,
+            next_cursor,
+        })
     }
 
     /// Executes a dynamic map page on a caller-owned connection.

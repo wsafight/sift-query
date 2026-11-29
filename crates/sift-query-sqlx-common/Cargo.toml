@@ -20,6 +20,7 @@ decimal = ["sift-query-core/decimal"]
 json = ["sift-query-core/json"]
 serde = ["sift-query-core/serde", "dep:serde", "indexmap/serde"]
 uuid = ["sift-query-core/uuid"]
+postgres-types = ["sift-query-core/postgres-types"]
 
 [dependencies]
 actix-web = { workspace = true, optional = true }

@@ -340,3 +340,72 @@ fn render_sum_works_across_dialects_and_cache_hits() {
         assert!(renderer.render_sum(&first_plan, UserFields::NAME.id()).is_err());
     }
 }
+
+#[test]
+fn custom_operator_binds_positional_placeholders_in_template_order() {
+    use sift_query::{Condition, CustomOperator, Operator, PredicateArena, PredicatePhase};
+
+    for dialect in [Dialect::Sqlite, Dialect::MySql] {
+        let renderer = Renderer::new(dialect);
+
+        // Repeated placeholder emits one bind per occurrence.
+        let repeated = CustomOperator::new("dup", "({field} = {0} OR {field} = {0})", 1).unwrap();
+        let mut plan = user_plan(|b| b.eq(UserFields::ID, 1_i64));
+        plan.row_predicate = PredicateArena::from_condition(Condition {
+            field: UserFields::ID.id(),
+            operator: Operator::Custom(repeated),
+            values: vec![ScalarValue::I64(42)],
+            ignore_case: false,
+            phase: PredicatePhase::Row,
+        });
+        let query = renderer.render_list(&plan).unwrap();
+        assert!(
+            query.sql.contains("(u.id = ? OR u.id = ?)"),
+            "{}",
+            query.sql
+        );
+        assert_eq!(
+            query.binds[..2],
+            [ScalarValue::I64(42), ScalarValue::I64(42)]
+        );
+
+        // Reversed placeholder order binds values in SQL template order, not argument order.
+        let reversed = CustomOperator::new(
+            "rev_between",
+            "({field} >= {1} AND {field} <= {0})",
+            2,
+        )
+        .unwrap();
+        plan.row_predicate = PredicateArena::from_condition(Condition {
+            field: UserFields::ID.id(),
+            operator: Operator::Custom(reversed),
+            values: vec![ScalarValue::I64(100), ScalarValue::I64(10)],
+            ignore_case: false,
+            phase: PredicatePhase::Row,
+        });
+        let query = renderer.render_list(&plan).unwrap();
+        assert!(
+            query.sql.contains("(u.id >= ? AND u.id <= ?)"),
+            "{}",
+            query.sql
+        );
+        assert_eq!(
+            query.binds[..2],
+            [ScalarValue::I64(10), ScalarValue::I64(100)]
+        );
+
+        // Out-of-range placeholder index fails cleanly instead of leaving literal `{1}` in SQL.
+        let oob = CustomOperator::new("oob", "({field} = {0} AND {field} <> {1})", 2).unwrap();
+        plan.row_predicate = PredicateArena::from_condition(Condition {
+            field: UserFields::ID.id(),
+            operator: Operator::Custom(oob),
+            values: vec![ScalarValue::I64(7)],
+            ignore_case: false,
+            phase: PredicatePhase::Row,
+        });
+        assert!(matches!(
+            renderer.render_list(&plan),
+            Err(RenderError::InvalidCondition(_))
+        ));
+    }
+}

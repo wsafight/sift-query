@@ -277,3 +277,127 @@ async fn ndjson_export_enforces_max_rows_budget() {
         SearchError::ScanLimitExceeded { max_rows: 2 }
     ));
 }
+
+#[tokio::test]
+async fn search_enriched_records_single_observation_and_shares_timeout() {
+    use sift_query_core::QueryPolicy;
+    use sift_query_sqlite::{
+        EnrichContext, ExtensionError, QueryObservation, QueryObserver, SqliteExecutionPolicy,
+        TimeoutStage, TypedPageEnricher,
+    };
+    use std::future::Future;
+    use std::pin::Pin;
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    struct RecordingObserver(Arc<Mutex<Vec<&'static str>>>);
+    impl QueryObserver for RecordingObserver {
+        fn completed(&self, observation: &QueryObservation) {
+            self.0.lock().unwrap().push(observation.operation);
+        }
+    }
+
+    struct TagEnricher(Duration);
+    impl TypedPageEnricher<Ledger> for TagEnricher {
+        fn enrich(
+            &self,
+            mut rows: Vec<Ledger>,
+            _context: EnrichContext,
+        ) -> Pin<Box<dyn Future<Output = Result<Vec<Ledger>, ExtensionError>> + Send>> {
+            let delay = self.0;
+            Box::pin(async move {
+                if !delay.is_zero() {
+                    tokio::time::sleep(delay).await;
+                }
+                for row in &mut rows {
+                    row.note = Some(format!("enriched:{}", row.id));
+                }
+                Ok(rows)
+            })
+        }
+    }
+
+    let ops = Arc::new(Mutex::new(Vec::new()));
+    let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+    sqlx::query("CREATE TABLE ledger (id INTEGER NOT NULL, amount INTEGER NOT NULL, note TEXT)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO ledger (id, amount, note) VALUES (1, 10, 'ok')")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let search = SqliteSiftQuery::new(pool.clone())
+        .with_query_observer(RecordingObserver(Arc::clone(&ops)));
+    let page = search
+        .search_enriched::<Ledger, _>(
+            &RawParams::parse("").unwrap(),
+            &ServerScope::unrestricted(),
+            &TagEnricher(Duration::ZERO),
+        )
+        .await
+        .unwrap();
+    assert_eq!(page.data.len(), 1);
+    assert_eq!(page.data[0].note.as_deref(), Some("enriched:1"));
+    assert_eq!(
+        *ops.lock().unwrap(),
+        vec!["search_enriched"],
+        "search_enriched must emit a single observation"
+    );
+
+    let tight = SqliteSiftQuery::new(pool).with_policy(
+        QueryPolicy::default(),
+        SqliteExecutionPolicy {
+            timeout: Duration::from_millis(40),
+        },
+    );
+    let err = tight
+        .search_enriched::<Ledger, _>(
+            &RawParams::parse("").unwrap(),
+            &ServerScope::unrestricted(),
+            &TagEnricher(Duration::from_millis(120)),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(err, SearchError::Timeout(TimeoutStage::Enrichment)));
+}
+
+#[tokio::test]
+async fn custom_operator_executes_repeated_and_reordered_placeholders_in_sqlite() {
+    use sift_query_core::{CustomOperator, QueryBuilder, QueryPolicy};
+
+    let search = fixture().await;
+    let policy = QueryPolicy::default();
+
+    let repeated = CustomOperator::new("eq_or_eq", "({field} = {0} OR {field} = {0})", 1).unwrap();
+    let query = QueryBuilder::<Ledger>::new(&policy)
+        .custom(LedgerFields::AMOUNT, repeated, [15_i32])
+        .build()
+        .unwrap();
+    let page = search
+        .search(&query, &ServerScope::unrestricted())
+        .await
+        .unwrap();
+    assert_eq!(page.data.len(), 1);
+    assert_eq!(page.data[0].id, 3);
+
+    let reversed = CustomOperator::new(
+        "rev_range",
+        "({field} >= {1} AND {field} <= {0})",
+        2,
+    )
+    .unwrap();
+    let query = QueryBuilder::<Ledger>::new(&policy)
+        .custom(LedgerFields::AMOUNT, reversed, [25_i32, 15_i32])
+        .build()
+        .unwrap();
+    let page = search
+        .search(&query, &ServerScope::unrestricted())
+        .await
+        .unwrap();
+    assert_eq!(
+        page.data.iter().map(|row| row.id).collect::<Vec<_>>(),
+        vec![3, 4, 5]
+    );
+}

@@ -74,3 +74,31 @@ fn pg_ndjson_descriptor_validates_filenames() {
     assert!(NdjsonExportDescriptor::new("events.csv").is_err());
     assert!(NdjsonExportDescriptor::new("../events.ndjson").is_err());
 }
+
+#[cfg(feature = "postgres-types")]
+#[tokio::test]
+async fn pg_ndjson_exporter_serializes_postgres_types() {
+    use std::ops::Bound;
+
+    let range = sift_query_core::Int8Range::new(Bound::Included(1), Bound::Included(5)).unwrap();
+    let net: ipnet::IpNet = "192.168.1.0/24".parse().unwrap();
+    let page = Page {
+        data: vec![row(&[
+            ("arr_i64", RowValue::ArrayI64(vec![Some(10), None])),
+            ("arr_txt", RowValue::ArrayText(vec![Some("hi".to_owned())])),
+            ("range", RowValue::Int8Range(range)),
+            ("net", RowValue::Network(net)),
+        ])],
+        total_count: 1,
+        summaries: Vec::new(),
+        next_cursor: None,
+    };
+    let exporter = NdjsonExporter::new(NdjsonExportPolicy::default());
+    let mut out = Vec::new();
+    let written = exporter.write_page(&mut out, &page).await.unwrap();
+    assert_eq!(written, 1);
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "{\"arr_i64\":[10,null],\"arr_txt\":[\"hi\"],\"range\":\"[1,6)\",\"net\":\"192.168.1.0/24\"}\n"
+    );
+}

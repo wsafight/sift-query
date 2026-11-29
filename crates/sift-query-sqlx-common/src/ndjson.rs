@@ -137,7 +137,7 @@ where
                     count += write_enriched_batch::<E, W>(
                         extensions,
                         writer,
-                        std::mem::take(&mut batch),
+                        std::mem::replace(&mut batch, Vec::with_capacity(policy.batch_size as usize)),
                     )
                     .await?;
                 }
@@ -244,6 +244,50 @@ fn write_row_value_json(out: &mut String, value: &RowValue) {
         RowValue::Uuid(v) => write_json_string(out, &v.to_string()),
         #[cfg(feature = "json")]
         RowValue::Json(v) => out.push_str(&v.to_string()),
+        RowValue::List(values) => {
+            out.push('[');
+            for (index, item) in values.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                write_row_value_json(out, item);
+            }
+            out.push(']');
+        }
+        #[cfg(feature = "postgres-types")]
+        RowValue::ArrayI64(values) => {
+            out.push('[');
+            for (index, item) in values.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                match item {
+                    Some(v) => {
+                        let _ = write!(out, "{v}");
+                    }
+                    None => out.push_str("null"),
+                }
+            }
+            out.push(']');
+        }
+        #[cfg(feature = "postgres-types")]
+        RowValue::ArrayText(values) => {
+            out.push('[');
+            for (index, item) in values.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                match item {
+                    Some(v) => write_json_string(out, v),
+                    None => out.push_str("null"),
+                }
+            }
+            out.push(']');
+        }
+        #[cfg(feature = "postgres-types")]
+        RowValue::Int8Range(v) => write_json_string(out, &v.to_string()),
+        #[cfg(feature = "postgres-types")]
+        RowValue::Network(v) => write_json_string(out, &v.to_string()),
         _ => out.push_str("null"),
     }
 }

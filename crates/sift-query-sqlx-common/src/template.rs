@@ -260,6 +260,11 @@ fn node_steps(
                 output.push(BindStep::Value(source, id, 0));
             }
             Operator::InList | Operator::NotIn => output.push(BindStep::Array(source, id)),
+            Operator::Custom(operator) => {
+                for index in crate::renderer::custom_placeholder_indices(operator.template())? {
+                    output.push(BindStep::Value(source, id, index));
+                }
+            }
             _ => {
                 for index in 0..condition.values.len() {
                     output.push(BindStep::Value(source, id, index));

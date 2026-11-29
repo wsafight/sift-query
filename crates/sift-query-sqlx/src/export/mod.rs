@@ -270,7 +270,10 @@ impl CsvExporter {
                             search,
                             operation,
                             writer,
-                            std::mem::take(&mut batch),
+                            std::mem::replace(
+                                &mut batch,
+                                Vec::with_capacity(self.policy.batch_size as usize),
+                            ),
                             columns,
                         )
                         .await?;

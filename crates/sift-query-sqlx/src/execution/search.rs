@@ -184,10 +184,20 @@ impl PgSiftQuery {
         self.observe::<E, _>(
             "search_enriched",
             async {
-                let mut page = self.search(query, scope).await?;
+                let deadline = self.deadline::<E>();
+                let mut page = self
+                    .search_typed_with_scopes_inner(
+                        query,
+                        scope,
+                        &GroupScope::unrestricted(),
+                        None,
+                        "search_enriched",
+                        deadline,
+                    )
+                    .await?;
                 let expected_rows = page.data.len();
-                page.data = tokio::time::timeout(
-                    self.effective_timeout::<E>(),
+                page.data = tokio::time::timeout_at(
+                    deadline,
                     enricher.enrich(
                         page.data,
                         crate::EnrichContext {
@@ -276,77 +286,100 @@ impl PgSiftQuery {
         self.observe::<E, _>(
             "search",
             async {
-                let plan = self.resolve_plan_with_scopes(
+                let deadline = self.deadline::<E>();
+                self.search_typed_with_scopes_inner(
                     query,
                     scope,
                     group_scope,
-                    QueryTarget::TypedPage,
+                    options,
                     "search",
-                )?;
-                tracing::debug!("query plan ready");
-                if plan.force_empty {
-                    return Ok(Page::empty());
-                }
-                let partition = self.extensions.resolve_partition(&plan, "search")?;
-                let deadline = self.deadline::<E>();
-                if options.is_none()
-                    && self.execution.count_strategy == CountStrategy::WindowWhenPossible
-                    && !matches!(self.execution.strategy, ExecutionStrategy::Snapshot(_))
-                    && self.renderer.supports_window_count(&plan)
-                {
-                    let window = prepare(self.render::<E>(
-                        &plan,
-                        "search",
-                        "window_list",
-                        partition.as_deref(),
-                        RenderRequest::Window,
-                    )?)?;
-                    let fallback = || {
-                        prepare(self.render::<E>(
-                            &plan,
-                            "search",
-                            "window_fallback_count",
-                            partition.as_deref(),
-                            RenderRequest::Cluster(None),
-                        )?)
-                    };
-                    return self
-                        .execute_window_typed::<E, E, _>(window, fallback, deadline)
-                        .await;
-                }
-                let list = (plan.paging.size > 0)
-                    .then(|| {
-                        self.render::<E>(
-                            &plan,
-                            "search",
-                            "list",
-                            partition.as_deref(),
-                            RenderRequest::List,
-                        )
-                    })
-                    .transpose()?
-                    .map(prepare)
-                    .transpose()?;
-                let cluster = prepare(self.render::<E>(
-                    &plan,
-                    "search",
-                    "cluster",
-                    partition.as_deref(),
-                    RenderRequest::Cluster(options),
-                )?)?;
-                let mut page = self
-                    .execute_typed_pair::<E, E>(list, cluster, options, deadline)
-                    .await?;
-                page.next_cursor = if page.data.len() == plan.paging.size as usize {
-                    self.entity_cursor(&plan, page.data.last())?
-                } else {
-                    None
-                };
-                Ok(page)
+                    deadline,
+                )
+                .await
             },
             |page| page.data.len(),
         )
         .await
+    }
+
+    async fn search_typed_with_scopes_inner<E>(
+        &self,
+        query: impl QueryInput<E>,
+        scope: &ServerScope<E>,
+        group_scope: &GroupScope<E>,
+        options: Option<&SearchOptions<E>>,
+        operation: &'static str,
+        deadline: tokio::time::Instant,
+    ) -> Result<Page<E>, PgSearchError>
+    where
+        E: SearchEntity + Send + Unpin + for<'row> FromRow<'row, PgRow>,
+    {
+        let plan = self.resolve_plan_with_scopes(
+            query,
+            scope,
+            group_scope,
+            QueryTarget::TypedPage,
+            operation,
+        )?;
+        tracing::debug!("query plan ready");
+        if plan.force_empty {
+            return Ok(Page::empty());
+        }
+        let partition = self.extensions.resolve_partition(&plan, operation)?;
+        if options.is_none()
+            && self.execution.count_strategy == CountStrategy::WindowWhenPossible
+            && !matches!(self.execution.strategy, ExecutionStrategy::Snapshot(_))
+            && self.renderer.supports_window_count(&plan)
+        {
+            let window = prepare(self.render::<E>(
+                &plan,
+                operation,
+                "window_list",
+                partition.as_deref(),
+                RenderRequest::Window,
+            )?)?;
+            let fallback = || {
+                prepare(self.render::<E>(
+                    &plan,
+                    operation,
+                    "window_fallback_count",
+                    partition.as_deref(),
+                    RenderRequest::Cluster(None),
+                )?)
+            };
+            return self
+                .execute_window_typed::<E, E, _>(window, fallback, deadline)
+                .await;
+        }
+        let list = (plan.paging.size > 0)
+            .then(|| {
+                self.render::<E>(
+                    &plan,
+                    operation,
+                    "list",
+                    partition.as_deref(),
+                    RenderRequest::List,
+                )
+            })
+            .transpose()?
+            .map(prepare)
+            .transpose()?;
+        let cluster = prepare(self.render::<E>(
+            &plan,
+            operation,
+            "cluster",
+            partition.as_deref(),
+            RenderRequest::Cluster(options),
+        )?)?;
+        let mut page = self
+            .execute_typed_pair::<E, E>(list, cluster, options, deadline)
+            .await?;
+        page.next_cursor = if page.data.len() == plan.paging.size as usize {
+            self.entity_cursor(&plan, page.data.last())?
+        } else {
+            None
+        };
+        Ok(page)
     }
 
     pub async fn search_map<E>(

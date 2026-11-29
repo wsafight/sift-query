@@ -8,7 +8,7 @@ use tokio::io::{AsyncWrite, AsyncWriteExt};
 use tokio::time::{Instant, timeout_at};
 
 use super::map_csv_error;
-use crate::{Page, PgSearchError, PgSiftQuery, RowMap, ScanPolicy};
+use crate::{Page, PgSearchError, PgSiftQuery, RowMap, ScanPolicy, SearchStream};
 
 #[derive(Debug, Clone)]
 pub struct NdjsonExporter {
@@ -80,7 +80,7 @@ impl NdjsonExporter {
         if remaining.is_zero() {
             return Err(PgSearchError::Timeout(crate::TimeoutStage::Export));
         }
-        let mut rows = search.scan_map_stream(
+        let rows = search.scan_map_stream(
             &query,
             scope,
             ScanPolicy {
@@ -89,51 +89,120 @@ impl NdjsonExporter {
                 timeout: remaining.min(self.policy.timeout),
             },
         )?;
-        let policy = self.policy;
-        let export = async {
-            timeout_at(deadline, async {
-                let mut count = 0_u32;
-                let mut batch = Vec::with_capacity(policy.batch_size as usize);
-                while let Some(row) = rows.next().await {
-                    batch.push(row?);
-                    if batch.len() == policy.batch_size as usize {
-                        count += write_enriched_batch::<E, W>(
-                            search,
-                            writer,
-                            std::mem::take(&mut batch),
-                        )
-                        .await?;
-                    }
-                }
-                if !batch.is_empty() {
-                    count += write_enriched_batch::<E, W>(search, writer, batch).await?;
-                }
-                writer.flush().await.map_err(PgSearchError::ExportIo)?;
-                Ok(count)
-            })
-            .await
-            .map_err(|_| PgSearchError::Timeout(crate::TimeoutStage::Export))?
-        };
         search
-            .observe::<E, _>("ndjson_export", export, |count| *count as usize)
+            .observe::<E, _>(
+                "ndjson_export",
+                self.write_stream::<E, W>(search, "ndjson_export", rows, writer, deadline),
+                |count| *count as usize,
+            )
             .await
+    }
+
+    #[cfg(feature = "rls")]
+    pub async fn export_rls<E, W>(
+        &self,
+        search: &PgSiftQuery,
+        context: &crate::RlsContext,
+        query: impl QueryInput<E>,
+        scope: &ServerScope<E>,
+        writer: &mut W,
+    ) -> Result<u32, PgSearchError>
+    where
+        E: SearchEntity + Send + Unpin + 'static,
+        W: AsyncWrite + Unpin,
+    {
+        validate_export_policy(
+            self.policy.max_rows,
+            self.policy.timeout,
+            self.policy.batch_size,
+        )
+        .map_err(map_csv_error)?;
+        let deadline = Instant::now()
+            .checked_add(self.policy.timeout)
+            .unwrap_or_else(Instant::now);
+        let _permit = match &self.limiter {
+            Some(limiter) => Some(limiter.acquire_until(deadline).await.map_err(map_csv_error)?),
+            None => None,
+        };
+        let query = query.into_user_query(&search.policy)?;
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(PgSearchError::Timeout(crate::TimeoutStage::Export));
+        }
+        let rows = search.scan_map_stream_rls(
+            context,
+            &query,
+            scope,
+            ScanPolicy {
+                max_rows: self.policy.max_rows,
+                batch_size: self.policy.batch_size,
+                timeout: remaining.min(self.policy.timeout),
+            },
+        )?;
+        search
+            .observe::<E, _>(
+                "ndjson_export_rls",
+                self.write_stream::<E, W>(search, "ndjson_export_rls", rows, writer, deadline),
+                |count| *count as usize,
+            )
+            .await
+    }
+
+    async fn write_stream<E, W>(
+        &self,
+        search: &PgSiftQuery,
+        operation: &'static str,
+        mut rows: SearchStream<RowMap>,
+        writer: &mut W,
+        deadline: Instant,
+    ) -> Result<u32, PgSearchError>
+    where
+        E: SearchEntity,
+        W: AsyncWrite + Unpin,
+    {
+        let batch_size = self.policy.batch_size as usize;
+        timeout_at(deadline, async {
+            let mut count = 0_u32;
+            let mut batch = Vec::with_capacity(batch_size);
+            while let Some(row) = rows.next().await {
+                batch.push(row?);
+                if batch.len() == batch_size {
+                    count += write_enriched_batch::<E, W>(
+                        search,
+                        operation,
+                        writer,
+                        std::mem::replace(&mut batch, Vec::with_capacity(batch_size)),
+                    )
+                    .await?;
+                }
+            }
+            if !batch.is_empty() {
+                count += write_enriched_batch::<E, W>(search, operation, writer, batch).await?;
+            }
+            writer.flush().await.map_err(PgSearchError::ExportIo)?;
+            Ok(count)
+        })
+        .await
+        .map_err(|_| PgSearchError::Timeout(crate::TimeoutStage::Export))?
     }
 }
 
 async fn write_enriched_batch<E, W>(
     search: &PgSiftQuery,
+    operation: &'static str,
     writer: &mut W,
-    rows: Vec<RowMap>,
+    mut rows: Vec<RowMap>,
 ) -> Result<u32, PgSearchError>
 where
     E: SearchEntity,
     W: AsyncWrite + Unpin,
 {
+    search.extensions.filter_rows::<E>(operation, &mut rows)?;
     let page = search
         .extensions
         .enrich_page(
             E::META.entity_name,
-            "ndjson_export",
+            operation,
             Page {
                 data: rows,
                 total_count: 0,

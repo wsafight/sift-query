@@ -198,3 +198,43 @@ async fn write_ndjson_page_honours_the_export_limiter() {
     assert!(matches!(result, Err(SearchError::Timeout(_))));
     drop(permit);
 }
+
+#[tokio::test]
+async fn write_ndjson_batch_serializes_lists() {
+    let rows = vec![row(&[(
+        "tags",
+        RowValue::List(vec![
+            RowValue::Text("a\"b".to_owned()),
+            RowValue::I64(7),
+            RowValue::Null,
+        ]),
+    )])];
+    let mut out = Vec::new();
+    write_ndjson_batch(&mut out, &rows).await.unwrap();
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "{\"tags\":[\"a\\\"b\",7,null]}\n"
+    );
+}
+
+#[cfg(feature = "postgres-types")]
+#[tokio::test]
+async fn write_ndjson_batch_serializes_postgres_types() {
+    use std::ops::Bound;
+
+    let range = sift_query::Int8Range::new(Bound::Included(10), Bound::Excluded(20)).unwrap();
+    let rows = vec![row(&[
+        ("nums", RowValue::ArrayI64(vec![Some(1), None, Some(3)])),
+        (
+            "labels",
+            RowValue::ArrayText(vec![Some("a\"b".to_owned()), None]),
+        ),
+        ("span", RowValue::Int8Range(range)),
+    ])];
+    let mut out = Vec::new();
+    write_ndjson_batch(&mut out, &rows).await.unwrap();
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "{\"nums\":[1,null,3],\"labels\":[\"a\\\"b\",null],\"span\":\"[10,20)\"}\n"
+    );
+}

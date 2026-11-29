@@ -33,6 +33,7 @@ where
                     scope,
                     &GroupScope::unrestricted(),
                     None,
+                    self.deadline::<E>(),
                 ),
                 |page| page.data.len(),
             )
@@ -106,10 +107,19 @@ where
                 E::META.entity_name,
                 "search_enriched",
                 async {
-                    let mut page = self.search(query, scope).await?;
+                    let deadline = self.deadline::<E>();
+                    let mut page = self
+                        .search_typed_with_scopes_inner(
+                            query,
+                            scope,
+                            &GroupScope::unrestricted(),
+                            None,
+                            deadline,
+                        )
+                        .await?;
                     let expected_rows = page.data.len();
-                    page.data = timeout(
-                        self.effective_timeout::<E>(),
+                    page.data = timeout_at(
+                        deadline,
                         enricher.enrich(
                             page.data,
                             EnrichContext {
@@ -147,7 +157,13 @@ where
             .observe(
                 E::META.entity_name,
                 "search",
-                self.search_typed_with_scopes_inner(query, scope, group_scope, options),
+                self.search_typed_with_scopes_inner(
+                    query,
+                    scope,
+                    group_scope,
+                    options,
+                    self.deadline::<E>(),
+                ),
                 |page| page.data.len(),
             )
             .await
@@ -159,6 +175,7 @@ where
         scope: &ServerScope<E>,
         group_scope: &GroupScope<E>,
         options: Option<&SearchOptions<E>>,
+        deadline: tokio::time::Instant,
     ) -> Result<Page<E>, SearchError>
     where
         E: SearchEntity + Send + Unpin + for<'r> FromRow<'r, <B::Database as Database>::Row>,
@@ -171,7 +188,6 @@ where
             .then(|| self.renderer.render_list(&plan))
             .transpose()?;
         let cluster = self.renderer.render_cluster(&plan, options)?;
-        let deadline = self.deadline::<E>();
         let mut conn = timeout_at(deadline, self.pool.acquire())
             .await
             .map_err(|_| SearchError::Timeout(TimeoutStage::PoolAcquire))??;

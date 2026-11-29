@@ -14,6 +14,7 @@ use crate::{
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct NdjsonExportPolicy {
     pub max_rows: u32,
     pub timeout: Duration,
@@ -27,6 +28,26 @@ impl Default for NdjsonExportPolicy {
             timeout: Duration::from_secs(60),
             batch_size: 1000,
         }
+    }
+}
+
+impl NdjsonExportPolicy {
+    /// Builder-style setters keep the struct `#[non_exhaustive]` constructible:
+    /// chain them on `Self::default()` instead of using struct literal syntax,
+    /// which is unavailable outside the defining crate.
+    #[must_use]
+    pub fn with_max_rows(self, max_rows: u32) -> Self {
+        Self { max_rows, ..self }
+    }
+
+    #[must_use]
+    pub fn with_timeout(self, timeout: Duration) -> Self {
+        Self { timeout, ..self }
+    }
+
+    #[must_use]
+    pub fn with_batch_size(self, batch_size: u32) -> Self {
+        Self { batch_size, ..self }
     }
 }
 

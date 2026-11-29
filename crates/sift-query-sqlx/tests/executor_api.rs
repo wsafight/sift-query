@@ -38,10 +38,8 @@ fn offline() -> PgSiftQuery {
     PgSiftQuery::with_policy(
         pool,
         QueryPolicy::default(),
-        sift_query_sqlx::PgExecutionPolicy {
-            timeout: std::time::Duration::from_millis(50),
-            ..sift_query_sqlx::PgExecutionPolicy::default()
-        },
+        sift_query_sqlx::PgExecutionPolicy::default()
+            .with_timeout(std::time::Duration::from_millis(50)),
     )
     .unwrap()
 }

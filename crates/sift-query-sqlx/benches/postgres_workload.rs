@@ -57,10 +57,7 @@ async fn workload(pool: &sqlx::PgPool) -> Result<(), Box<dyn Error + Send + Sync
         "PostgreSQL {version}; rows=50000; status distribution=10 uniform groups; indexes=PK(id),Btree(status,id); client concurrency=1; pool=4; warmup=3; samples=20; release build"
     );
     // Raise only this server-owned benchmark's offset budget, explicitly.
-    let limits = QueryLimits {
-        max_offset: 40000,
-        ..QueryLimits::default()
-    };
+    let limits = QueryLimits::default().with_max_offset(40000);
     let policy = QueryPolicy::with_hard_limits(
         ParamNames::default(),
         limits.clone(),
@@ -99,11 +96,9 @@ async fn workload(pool: &sqlx::PgPool) -> Result<(), Box<dyn Error + Send + Sync
         let search = PgSiftQuery::with_policy(
             pool.clone(),
             policy.clone(),
-            PgExecutionPolicy {
-                strategy,
-                count_strategy: count,
-                ..PgExecutionPolicy::default()
-            },
+            PgExecutionPolicy::default()
+                .with_strategy(strategy)
+                .with_count_strategy(count),
         )?;
         let mut samples = Vec::new();
         for i in 0..23 {

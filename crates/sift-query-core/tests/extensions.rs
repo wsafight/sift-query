@@ -224,10 +224,7 @@ fn metadata_validation_cache_separates_entities_and_custom_policy_names() {
             .unwrap();
     }
     let conflicting = QueryPolicy::new(
-        ParamNames {
-            page: "id".to_owned(),
-            ..Default::default()
-        },
+        ParamNames::default().with_page("id".to_owned()),
         QueryLimits::default(),
     )
     .unwrap();
@@ -259,10 +256,7 @@ impl RawParamFilter for RemoveAll {
 
 #[test]
 fn filters_cannot_hide_oversized_original_input_and_chain_has_its_own_budget() {
-    let limits = QueryLimits {
-        max_raw_query_bytes: 4,
-        ..QueryLimits::default()
-    };
+    let limits = QueryLimits::default().with_max_raw_query_bytes(4);
     let policy = QueryPolicy::new(ParamNames::default(), limits)
         .unwrap()
         .with_raw_param_filter(RemoveAll);
@@ -273,10 +267,7 @@ fn filters_cannot_hide_oversized_original_input_and_chain_has_its_own_budget() {
             .unwrap_err(),
         ParamError::QueryTooLong
     );
-    let limits = QueryLimits {
-        max_filter_steps: 1,
-        ..QueryLimits::default()
-    };
+    let limits = QueryLimits::default().with_max_filter_steps(1);
     let policy = QueryPolicy::new(ParamNames::default(), limits)
         .unwrap()
         .with_raw_param_filter(RemoveAll)
@@ -302,10 +293,7 @@ fn normalized_bytes_account_for_url_encoding_and_rpc_preserves_repeats() {
     let encoded = raw.to_query_string();
     assert_eq!(raw.raw_bytes(), encoded.len());
     assert_eq!(RawParams::parse(&encoded).unwrap().entries(), raw.entries());
-    let limits = QueryLimits {
-        max_raw_query_bytes: 10,
-        ..QueryLimits::default()
-    };
+    let limits = QueryLimits::default().with_max_raw_query_bytes(10);
     assert_eq!(
         RawParams::from_entries([("a".to_owned(), "中文".to_owned())], &limits).unwrap_err(),
         ParamError::QueryTooLong

@@ -135,11 +135,10 @@ impl CsvExporter {
         if remaining.is_zero() {
             return Err(PgSearchError::Timeout(crate::TimeoutStage::Export));
         }
-        Ok(ScanPolicy {
-            max_rows: self.policy.max_rows,
-            batch_size: self.policy.batch_size,
-            timeout: remaining.min(self.policy.timeout),
-        })
+        Ok(ScanPolicy::default()
+            .with_max_rows(self.policy.max_rows)
+            .with_batch_size(self.policy.batch_size)
+            .with_timeout(remaining.min(self.policy.timeout)))
     }
 
     pub async fn write_page<W>(

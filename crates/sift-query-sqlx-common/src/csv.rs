@@ -150,6 +150,7 @@ impl CsvColumn {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CsvExportPolicy {
     pub max_rows: u32,
     pub timeout: std::time::Duration,
@@ -163,6 +164,26 @@ impl Default for CsvExportPolicy {
             timeout: std::time::Duration::from_secs(120),
             batch_size: 256,
         }
+    }
+}
+
+impl CsvExportPolicy {
+    /// Builder-style setters keep the struct `#[non_exhaustive]` constructible:
+    /// chain them on `Self::default()` instead of using struct literal syntax,
+    /// which is unavailable outside the defining crate.
+    #[must_use]
+    pub fn with_max_rows(self, max_rows: u32) -> Self {
+        Self { max_rows, ..self }
+    }
+
+    #[must_use]
+    pub fn with_timeout(self, timeout: std::time::Duration) -> Self {
+        Self { timeout, ..self }
+    }
+
+    #[must_use]
+    pub fn with_batch_size(self, batch_size: u32) -> Self {
+        Self { batch_size, ..self }
     }
 }
 

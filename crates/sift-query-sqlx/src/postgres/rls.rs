@@ -105,8 +105,9 @@ impl RlsContext {
         connection: &mut PgConnection,
         timeout_ms: Option<&str>,
     ) -> Result<(), PgSearchError> {
-        let total =
-            usize::from(self.role.is_some()) + self.values.len() + usize::from(timeout_ms.is_some());
+        let total = usize::from(self.role.is_some())
+            + self.values.len()
+            + usize::from(timeout_ms.is_some());
         if total == 0 {
             return Ok(());
         }
@@ -124,14 +125,12 @@ impl RlsContext {
             keys.push("statement_timeout");
             vals.push(ms);
         }
-        sqlx::query(
-            "SELECT set_config(k, v, true) FROM unnest($1::text[], $2::text[]) AS t(k, v)",
-        )
-        .bind(&keys)
-        .bind(&vals)
-        .execute(&mut *connection)
-        .await
-        .map_err(|_| context_error())?;
+        sqlx::query("SELECT set_config(k, v, true) FROM unnest($1::text[], $2::text[]) AS t(k, v)")
+            .bind(&keys)
+            .bind(&vals)
+            .execute(&mut *connection)
+            .await
+            .map_err(|_| context_error())?;
         Ok(())
     }
 }

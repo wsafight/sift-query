@@ -24,11 +24,9 @@ fn rich_score() -> FieldRef<RichEntity, f64, ScalarKind> {
 
 #[test]
 fn gexpr_expansion_cannot_bypass_condition_or_bind_budgets() {
-    let limits = QueryLimits {
-        max_conditions: 4,
-        max_bind_slots: 4,
-        ..QueryLimits::default()
-    };
+    let limits = QueryLimits::default()
+        .with_max_conditions(4)
+        .with_max_bind_slots(4);
     let policy = QueryPolicy::new(ParamNames::default(), limits).unwrap();
     let raw = RawParams::from_entries(
         vec![
@@ -120,12 +118,10 @@ fn query_builder_cursor_allows_order_by_after_cursor() {
 
 #[test]
 fn query_builder_enforces_max_bind_slots_without_condition_order() {
-    let limits = QueryLimits {
-        max_bind_slots: 1,
-        max_conditions: 8,
-        max_logical_values: 8,
-        ..QueryLimits::default()
-    };
+    let limits = QueryLimits::default()
+        .with_max_bind_slots(1)
+        .with_max_conditions(8)
+        .with_max_logical_values(8);
     let policy = QueryPolicy::new(ParamNames::default(), limits).unwrap();
     let error = QueryBuilder::<RichEntity>::new(&policy)
         .eq(rich_id(), 1_i64)

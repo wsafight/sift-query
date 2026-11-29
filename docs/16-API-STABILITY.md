@@ -50,13 +50,13 @@
 
 ### 3.2 构造面审计
 
-- [ ] 用户可构造的全公开字段配置结构体（`QueryLimits`、`ParamNames`、`ScanPolicy`、`CsvExportPolicy`、`NdjsonExportPolicy`、`PgExecutionPolicy`、`*ExecutionPolicy` 等）逐一决定：冻结字段集合（之后新增配置项走 builder/独立类型），或改私有字段 + builder。
-- [ ] `QueryPolicy` 及类似 policy 类型已使用私有字段 + builder 方法，确认无遗漏的公开字段泄漏。
+- [x] 用户可构造的全公开字段配置结构体（`QueryLimits`、`ParamNames`、`ScanPolicy`、`CsvExportPolicy`、`NdjsonExportPolicy`、`PgExecutionPolicy`、`*ExecutionPolicy` 等）逐一决定：冻结字段集合（之后新增配置项走 builder/独立类型），或改私有字段 + builder。——已完成（0.2.x）：六个配置结构体全部标注 `#[non_exhaustive]`，并提供逐字段 `with_*` builder 方法（链在 `::default()` 上），1.0 后新增配置字段可在 minor 版本中完成而不破坏下游构造代码。MySQL/SQLite 便携后端的 `*ExecutionPolicy` 由同一 facade 宏生成，采用同一合同。字段保持公开可读；`#[non_exhaustive]` 只禁止外部字面量构造。
+- [x] `QueryPolicy` 及类似 policy 类型已使用私有字段 + builder 方法，确认无遗漏的公开字段泄漏。——已确认：`QueryPolicy` 全私有字段。其余公开结构体按三类处理并写入 `04-RUST-API.md` 附录 B：(a) 配置面已 `#[non_exhaustive]` + builder；(b) 结果/报告面（`Page`、`BucketEntry`、`FacetResult`、`QueryObservation`、诊断/schema 报告等）是引擎输出，用户不得用字面量构造（仅在测试中可构造），新增输出字段时同步标注 `#[non_exhaustive]`——1.0 前完成该转换是门禁项；(c) 宏展开产物元数据（`FieldMeta`/`EntityMeta`/`OrderMeta` 等）由 derive 宏构造，宏与 core 同版本锁步发布，视为封闭内部合同。
 
 ### 3.3 类型别名与泄漏审计
 
-- [ ] `RowMap` 等公开类型别名若泄漏第三方类型（如 `indexmap::IndexMap`），决定：固定依赖的 major 版本兼容承诺，或换成 newtype/关联类型。
-- [ ] 公开 API 中出现的所有第三方类型列出清单（`sqlx` 错误类型、`chrono`/`rust_decimal`/`uuid`/`serde_json` 值类型等）；每个都要声明该依赖升级时的 SemVer 策略。feature 门控的第三方类型在 feature 文档中声明。
+- [x] `RowMap` 等公开类型别名若泄漏第三方类型（如 `indexmap::IndexMap`），决定：固定依赖的 major 版本兼容承诺，或换成 newtype/关联类型。——已完成（2026-11-30）：**保留别名**（保序迭代是产品合同），依赖跨 major 升级按破坏性变更处理。完整第三方类型清单与逐依赖 SemVer 策略见 `04-RUST-API.md` 附录 C。
+- [x] 公开 API 中出现的所有第三方类型列出清单（`sqlx` 错误类型、`chrono`/`rust_decimal`/`uuid`/`serde_json` 值类型等）；每个都要声明该依赖升级时的 SemVer 策略。feature 门控的第三方类型在 feature 文档中声明。——已完成：`04-RUST-API.md` 附录 C（含 sqlx/tokio/框架/值类型/metrics 全覆盖）。
 
 ### 3.4 语义钉扎
 
@@ -65,7 +65,7 @@
 
 ### 3.5 废弃与清理
 
-- [ ] 0.x 期间标记 `#[deprecated]` 的项全部移除或解除标注；发布前 grep 证据归档。
+- [x] 0.x 期间标记 `#[deprecated]` 的项全部移除或解除标注；发布前 grep 证据归档。——2026-11-30 grep 证据：workspace 全部 src 中零 `#[deprecated]` 项；`template_shape` 已补 `#[doc(hidden)]`（与第 2 节排除条款一致）。
 - [ ] `pub use` 伞面检查：`sift-query` 不重复导出同义项的多个冲突别名（0.2.0 已移除后端前缀别名，确认无新增漂移）。
 
 ### 3.6 验证证据

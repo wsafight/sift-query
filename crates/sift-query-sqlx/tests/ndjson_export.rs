@@ -17,7 +17,10 @@ fn row(pairs: &[(&str, RowValue)]) -> RowMap {
 async fn pg_ndjson_exporter_writes_pages_and_enforces_limits() {
     let page = Page {
         data: vec![
-            row(&[("id", RowValue::I64(1)), ("name", RowValue::Text("a\"b".to_owned()))]),
+            row(&[
+                ("id", RowValue::I64(1)),
+                ("name", RowValue::Text("a\"b".to_owned())),
+            ]),
             row(&[("id", RowValue::I64(2)), ("name", RowValue::Null)]),
         ],
         total_count: 2,
@@ -38,32 +41,31 @@ async fn pg_ndjson_exporter_writes_pages_and_enforces_limits() {
     );
 
     // Enforces max_rows budget.
-    let tight = NdjsonExporter::new(NdjsonExportPolicy {
-        max_rows: 1,
-        ..NdjsonExportPolicy::default()
-    });
+    let tight = NdjsonExporter::new(NdjsonExportPolicy::default().with_max_rows(1));
     let mut out = Vec::new();
     let err = tight.write_page(&mut out, &page).await.unwrap_err();
-    assert!(matches!(err, PgSearchError::ScanLimitExceeded { max_rows: 1 }));
+    assert!(matches!(
+        err,
+        PgSearchError::ScanLimitExceeded { max_rows: 1 }
+    ));
 
     // Rejects zero timeout and zero batch size.
-    let zero_timeout = NdjsonExporter::new(NdjsonExportPolicy {
-        timeout: Duration::ZERO,
-        ..NdjsonExportPolicy::default()
-    });
+    let zero_timeout =
+        NdjsonExporter::new(NdjsonExportPolicy::default().with_timeout(Duration::ZERO));
     let mut out = Vec::new();
     let err = zero_timeout.write_page(&mut out, &page).await.unwrap_err();
     assert!(matches!(err, PgSearchError::Timeout(TimeoutStage::Export)));
 
-    let zero_batch = NdjsonExporter::new(NdjsonExportPolicy {
-        batch_size: 0,
-        ..NdjsonExportPolicy::default()
-    });
+    let zero_batch = NdjsonExporter::new(NdjsonExportPolicy::default().with_batch_size(0));
     let mut out = Vec::new();
     let err = zero_batch.write_page(&mut out, &page).await.unwrap_err();
     assert!(matches!(err, PgSearchError::Render(_)));
 
-    assert!(NdjsonExporter::new(NdjsonExportPolicy::default()).with_concurrency(0).is_err());
+    assert!(
+        NdjsonExporter::new(NdjsonExportPolicy::default())
+            .with_concurrency(0)
+            .is_err()
+    );
 }
 
 #[test]

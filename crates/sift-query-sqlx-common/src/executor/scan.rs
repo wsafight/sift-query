@@ -25,7 +25,11 @@ where
         policy: ScanPolicy,
     ) -> Result<ScanFuture<E>, SearchError>
     where
-        E: SearchEntity + Send + Unpin + 'static + for<'r> FromRow<'r, <B::Database as Database>::Row>,
+        E: SearchEntity
+            + Send
+            + Unpin
+            + 'static
+            + for<'r> FromRow<'r, <B::Database as Database>::Row>,
     {
         let stream = self.scan_stream(query, scope, policy)?;
         Ok(Box::pin(stream.try_collect()))
@@ -38,7 +42,11 @@ where
         policy: ScanPolicy,
     ) -> Result<SearchStream<E>, SearchError>
     where
-        E: SearchEntity + Send + Unpin + 'static + for<'r> FromRow<'r, <B::Database as Database>::Row>,
+        E: SearchEntity
+            + Send
+            + Unpin
+            + 'static
+            + for<'r> FromRow<'r, <B::Database as Database>::Row>,
     {
         self.observers
             .observe_stream(E::META.entity_name, "scan", || {

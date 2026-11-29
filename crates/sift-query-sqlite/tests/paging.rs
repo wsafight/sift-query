@@ -18,10 +18,12 @@ struct Event {
 
 async fn fixture() -> SqliteSiftQuery {
     let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-    sqlx::query("CREATE TABLE events (id INTEGER NOT NULL, day INTEGER NOT NULL, label TEXT NOT NULL)")
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "CREATE TABLE events (id INTEGER NOT NULL, day INTEGER NOT NULL, label TEXT NOT NULL)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     // Ten rows with duplicate `day` values to exercise composite sort cursors.
     sqlx::query(
         "INSERT INTO events (id, day, label) VALUES
@@ -35,8 +37,7 @@ async fn fixture() -> SqliteSiftQuery {
 }
 
 fn cursor_search(pool_search: SqliteSiftQuery) -> SqliteSiftQuery {
-    let policy =
-        QueryPolicy::default().with_cursor_codec(CursorCodec::new([9_u8; 32]).unwrap());
+    let policy = QueryPolicy::default().with_cursor_codec(CursorCodec::new([9_u8; 32]).unwrap());
     pool_search.with_policy(policy, SqliteExecutionPolicy::default())
 }
 
@@ -46,9 +47,7 @@ async fn offset_paging_walks_page_boundaries_without_overlap() {
     let mut collected = Vec::new();
     for page_number in 1..=3 {
         let query = search
-            .parse::<Event>(
-                &RawParams::parse(&format!("page={page_number}&size=4")).unwrap(),
-            )
+            .parse::<Event>(&RawParams::parse(&format!("page={page_number}&size=4")).unwrap())
             .unwrap();
         let page = search
             .search(&query, &ServerScope::unrestricted())

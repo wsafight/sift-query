@@ -14,7 +14,7 @@ use futures_util::TryStreamExt;
 use sift_query_core::{QueryPolicy, RawParams, RowValue, ServerScope};
 use sift_query_derive::SearchEntity;
 use sift_query_mysql::{
-    CsvExporter, CsvExportPolicy, MySqlExecutionPolicy, MySqlSiftQuery, ScanPolicy, SearchError,
+    CsvExportPolicy, CsvExporter, MySqlExecutionPolicy, MySqlSiftQuery, ScanPolicy, SearchError,
     TimeoutStage,
 };
 use sqlx::FromRow;
@@ -48,7 +48,11 @@ struct SlowUser {
 
 #[allow(dead_code)]
 #[derive(Debug, FromRow, SearchEntity)]
-#[search_entity(from = "fault_users", default_order = "id:asc", stable_order = "id:asc")]
+#[search_entity(
+    from = "fault_users",
+    default_order = "id:asc",
+    stable_order = "id:asc"
+)]
 struct FaultUser {
     #[search_field(column = "id", sortable)]
     id: i64,
@@ -60,7 +64,11 @@ struct FaultUser {
 /// decode mismatch.
 #[allow(dead_code)]
 #[derive(Debug, FromRow, SearchEntity)]
-#[search_entity(from = "fault_types", default_order = "id:asc", stable_order = "id:asc")]
+#[search_entity(
+    from = "fault_types",
+    default_order = "id:asc",
+    stable_order = "id:asc"
+)]
 struct TypedMismatch {
     #[search_field(column = "id", sortable)]
     id: i64,
@@ -140,9 +148,7 @@ async fn assert_pool_usable(pool: &sqlx::MySqlPool) {
 fn slow_search(pool: sqlx::MySqlPool) -> MySqlSiftQuery {
     MySqlSiftQuery::new(pool).with_policy(
         QueryPolicy::default(),
-        MySqlExecutionPolicy {
-            timeout: std::time::Duration::from_millis(150),
-        },
+        MySqlExecutionPolicy::default().with_timeout(std::time::Duration::from_millis(150)),
     )
 }
 
@@ -154,7 +160,9 @@ async fn mysql_list_timeout_reports_list_stage_and_pool_survives() {
     create_fault_users(&pool).await;
 
     let search = slow_search(pool.clone());
-    let query = search.parse::<SlowUser>(&RawParams::parse("").unwrap()).unwrap();
+    let query = search
+        .parse::<SlowUser>(&RawParams::parse("").unwrap())
+        .unwrap();
     let error = search
         .search(&query, &ServerScope::unrestricted())
         .await
@@ -177,7 +185,9 @@ async fn mysql_count_timeout_reports_cluster_stage() {
     // `count` only runs the cluster query, so a slow entity deterministically
     // covers the cluster-timeout stage without racing the list query.
     let search = slow_search(pool.clone());
-    let query = search.parse::<SlowUser>(&RawParams::parse("").unwrap()).unwrap();
+    let query = search
+        .parse::<SlowUser>(&RawParams::parse("").unwrap())
+        .unwrap();
     let error = search
         .count(&query, &ServerScope::unrestricted())
         .await
@@ -198,16 +208,16 @@ async fn mysql_scan_budget_timeout_reports_scan_stage() {
     create_fault_users(&pool).await;
 
     let search = MySqlSiftQuery::new(pool.clone());
-    let query = search.parse::<SlowUser>(&RawParams::parse("").unwrap()).unwrap();
+    let query = search
+        .parse::<SlowUser>(&RawParams::parse("").unwrap())
+        .unwrap();
     let error = search
         .scan(
             &query,
             &ServerScope::unrestricted(),
-            ScanPolicy {
-                max_rows: 100,
-                timeout: std::time::Duration::from_millis(150),
-                ..ScanPolicy::default()
-            },
+            ScanPolicy::default()
+                .with_max_rows(100)
+                .with_timeout(std::time::Duration::from_millis(150)),
         )
         .unwrap()
         .await
@@ -235,10 +245,7 @@ async fn mysql_dropping_a_scan_stream_mid_flight_releases_the_connection() {
         .scan_stream(
             &query,
             &ServerScope::unrestricted(),
-            ScanPolicy {
-                max_rows: 100,
-                ..ScanPolicy::default()
-            },
+            ScanPolicy::default().with_max_rows(100),
         )
         .unwrap();
     // Consume one row, then drop the stream while rows remain unread.
@@ -258,13 +265,15 @@ async fn mysql_export_timeout_surfaces_as_a_timeout_and_pool_survives() {
     create_fault_users(&pool).await;
 
     let search = MySqlSiftQuery::new(pool.clone());
-    let query = search.parse::<SlowUser>(&RawParams::parse("").unwrap()).unwrap();
+    let query = search
+        .parse::<SlowUser>(&RawParams::parse("").unwrap())
+        .unwrap();
     let mut output = Vec::new();
-    let error = CsvExporter::new(CsvExportPolicy {
-        max_rows: 100,
-        timeout: std::time::Duration::from_millis(150),
-        ..CsvExportPolicy::default()
-    })
+    let error = CsvExporter::new(
+        CsvExportPolicy::default()
+            .with_max_rows(100)
+            .with_timeout(std::time::Duration::from_millis(150)),
+    )
     .export::<SlowUser, _>(&search, &query, &ServerScope::unrestricted(), &mut output)
     .await
     .unwrap_err();
@@ -349,10 +358,7 @@ async fn mysql_fractional_decimal_sum_into_integer_is_rejected() {
         panic!("expected a decode rejection, got {error:?}");
     };
     assert_eq!(column, "sq_sum");
-    assert!(
-        reason.contains("fractional"),
-        "unexpected reason: {reason}"
-    );
+    assert!(reason.contains("fractional"), "unexpected reason: {reason}");
     assert_pool_usable(&pool).await;
     sqlx::query("DROP TABLE IF EXISTS fault_decimal")
         .execute(&pool)
@@ -426,11 +432,11 @@ async fn mysql_concurrent_timeout_does_not_block_sibling_connections() {
     create_fault_users(&pool).await;
 
     let search = slow_search(pool.clone());
-    let query = search.parse::<SlowUser>(&RawParams::parse("").unwrap()).unwrap();
+    let query = search
+        .parse::<SlowUser>(&RawParams::parse("").unwrap())
+        .unwrap();
     let scope = ServerScope::unrestricted();
-    let slow = async {
-        search.search(&query, &scope).await.unwrap_err()
-    };
+    let slow = async { search.search(&query, &scope).await.unwrap_err() };
     let fast = async {
         let rows = search
             .scan(

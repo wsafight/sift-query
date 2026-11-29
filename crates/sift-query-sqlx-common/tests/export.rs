@@ -1,6 +1,8 @@
 extern crate sift_query_core as sift_query;
 
-use sift_query::{ParamError, QueryBuilder, QueryPlan, QueryPolicy, QueryTarget, RowValue, ServerScope};
+use sift_query::{
+    ParamError, QueryBuilder, QueryPlan, QueryPolicy, QueryTarget, RowValue, ServerScope,
+};
 use sift_query_derive::SearchEntity;
 use sift_query_sqlx_common::{
     CsvColumn, CsvExportPolicy, Extensions, Observers, Page, RowMap, SearchError,
@@ -24,18 +26,19 @@ fn row(pairs: &[(&str, RowValue)]) -> RowMap {
         .collect()
 }
 
-fn map_plan(build: impl FnOnce(QueryBuilder<'_, Order>) -> QueryBuilder<'_, Order>) -> QueryPlan<Order> {
+fn map_plan(
+    build: impl FnOnce(QueryBuilder<'_, Order>) -> QueryBuilder<'_, Order>,
+) -> QueryPlan<Order> {
     let policy = QueryPolicy::default();
     let query = build(QueryBuilder::<Order>::new(&policy)).build().unwrap();
     QueryPlan::new(&query, &ServerScope::unrestricted(), QueryTarget::MapPage).unwrap()
 }
 
 fn policy() -> CsvExportPolicy {
-    CsvExportPolicy {
-        max_rows: 100,
-        timeout: Duration::from_secs(5),
-        batch_size: 10,
-    }
+    CsvExportPolicy::default()
+        .with_max_rows(100)
+        .with_timeout(Duration::from_secs(5))
+        .with_batch_size(10)
 }
 
 #[test]
@@ -100,10 +103,7 @@ async fn write_csv_page_enforces_row_and_policy_budgets() {
         next_cursor: None,
     };
     let columns = [CsvColumn::new("id", "id")];
-    let tight = CsvExportPolicy {
-        max_rows: 1,
-        ..policy()
-    };
+    let tight = policy().with_max_rows(1);
     let mut out = Vec::new();
     let result = write_csv_page(tight, &columns, None, &mut out, &page).await;
     assert!(matches!(
@@ -112,12 +112,13 @@ async fn write_csv_page_enforces_row_and_policy_budgets() {
     ));
     assert!(out.is_empty(), "nothing is written before the budget check");
 
-    let degenerate = CsvExportPolicy {
-        max_rows: 0,
-        ..policy()
-    };
+    let degenerate = policy().with_max_rows(0);
     let mut out = Vec::new();
-    assert!(write_csv_page(degenerate, &columns, None, &mut out, &page).await.is_err());
+    assert!(
+        write_csv_page(degenerate, &columns, None, &mut out, &page)
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]
@@ -130,7 +131,9 @@ async fn write_csv_page_writes_header_and_rows() {
     };
     let columns = [CsvColumn::new("id", "Order ID")];
     let mut out = Vec::new();
-    let count = write_csv_page(policy(), &columns, None, &mut out, &page).await.unwrap();
+    let count = write_csv_page(policy(), &columns, None, &mut out, &page)
+        .await
+        .unwrap();
     assert_eq!(count, 1);
     assert_eq!(String::from_utf8(out).unwrap(), "Order ID\n3\n");
 }
@@ -147,10 +150,7 @@ async fn export_csv_stream_batches_and_counts_rows() {
         Box::pin(futures_util::stream::iter(rows));
     let mut out = Vec::new();
     let count = export_csv_stream::<Order, _>(
-        CsvExportPolicy {
-            batch_size: 2,
-            ..policy()
-        },
+        policy().with_batch_size(2),
         &columns,
         &observers,
         &extensions,
@@ -192,15 +192,11 @@ async fn export_csv_stream_times_out_on_stalled_input() {
     let columns = [CsvColumn::new("id", "id")];
     let observers = Observers::default();
     let extensions = Extensions::default();
-    let stream: sift_query_sqlx_common::SearchStream<RowMap> = Box::pin(
-        futures_util::stream::pending::<Result<RowMap, SearchError>>(),
-    );
+    let stream: sift_query_sqlx_common::SearchStream<RowMap> =
+        Box::pin(futures_util::stream::pending::<Result<RowMap, SearchError>>());
     let mut out = Vec::new();
     let result = export_csv_stream::<Order, _>(
-        CsvExportPolicy {
-            timeout: Duration::from_millis(20),
-            ..policy()
-        },
+        policy().with_timeout(Duration::from_millis(20)),
         &columns,
         &observers,
         &extensions,
@@ -226,10 +222,7 @@ async fn export_csv_stream_uses_stream_batching_across_batches() {
         Box::pin(futures_util::stream::iter(rows));
     let mut out = Vec::new();
     export_csv_stream::<Order, _>(
-        CsvExportPolicy {
-            batch_size: 2,
-            ..policy()
-        },
+        policy().with_batch_size(2),
         &columns,
         &observers,
         &extensions,

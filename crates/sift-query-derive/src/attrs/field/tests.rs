@@ -1,8 +1,8 @@
 use super::{Kind, operator_tokens, parse_field};
 use crate::attrs::EntityConfig;
 use quote::quote;
-use syn::parse::Parser;
 use syn::Field;
+use syn::parse::Parser;
 
 pub(super) fn entity() -> EntityConfig {
     EntityConfig {
@@ -29,7 +29,9 @@ pub(super) fn entity_with(case: &str, prefix: &str) -> EntityConfig {
 }
 
 pub(super) fn parse(tokens: proc_macro2::TokenStream) -> syn::Result<super::FieldConfig> {
-    let field: Field = Field::parse_named.parse2(tokens).expect("valid field syntax");
+    let field: Field = Field::parse_named
+        .parse2(tokens)
+        .expect("valid field syntax");
     parse_field(&field, 0, &entity())
 }
 
@@ -65,8 +67,9 @@ fn camel_case_field_names_convert_to_snake_column() {
 
 #[test]
 fn raw_identifier_prefix_is_stripped() {
-    let field: Field =
-        Field::parse_named.parse2(quote!(r#type: String)).expect("valid field");
+    let field: Field = Field::parse_named
+        .parse2(quote!(r#type: String))
+        .expect("valid field");
     let config = parse_field(&field, 0, &entity()).unwrap();
     assert_eq!(config.public_name, "type");
     assert_eq!(config.column, "type");
@@ -143,12 +146,14 @@ fn matching_alias_and_sqlx_rename_is_accepted() {
 
 #[test]
 fn conflicting_alias_and_sqlx_rename_is_rejected() {
-    assert!(parse(quote!(
-        #[search_field(result_alias = "a")]
-        #[sqlx(rename = "b")]
-        user_name: String
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(result_alias = "a")]
+            #[sqlx(rename = "b")]
+            user_name: String
+        ))
+        .is_err()
+    );
 }
 
 #[test]
@@ -174,11 +179,13 @@ fn boolean_flags_accept_explicit_values() {
 
 #[test]
 fn boolean_flags_reject_non_bool_values() {
-    assert!(parse(quote!(
-        #[search_field(sortable = 1)]
-        user_name: String
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(sortable = 1)]
+            user_name: String
+        ))
+        .is_err()
+    );
 }
 
 #[test]
@@ -202,20 +209,24 @@ fn kind_variants_parse() {
 
 #[test]
 fn kind_names_are_case_sensitive() {
-    assert!(parse(quote!(
-        #[search_field(kind = scalar)]
-        total: i64
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(kind = scalar)]
+            total: i64
+        ))
+        .is_err()
+    );
 }
 
 #[test]
 fn unknown_field_option_is_rejected() {
-    assert!(parse(quote!(
-        #[search_field(bogus = "x")]
-        user_name: String
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(bogus = "x")]
+            user_name: String
+        ))
+        .is_err()
+    );
 }
 
 #[test]
@@ -248,23 +259,39 @@ fn operators_preserve_declaration_order() {
 
 #[test]
 fn operator_names_are_case_sensitive() {
-    assert!(parse(quote!(
-        #[search_field(operators = [eq])]
-        age: i64
-    ))
-    .is_err());
-    assert!(parse(quote!(
-        #[search_field(operators = [EQ])]
-        age: i64
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(operators = [eq])]
+            age: i64
+        ))
+        .is_err()
+    );
+    assert!(
+        parse(quote!(
+            #[search_field(operators = [EQ])]
+            age: i64
+        ))
+        .is_err()
+    );
 }
 
 #[test]
 fn all_operator_names_accepted() {
     let names = [
-        "Eq", "Ne", "Gt", "Ge", "Lt", "Le", "Between", "NotBetween", "InList", "NotIn",
-        "IsNull", "NotNull", "AlwaysTrue", "AlwaysFalse",
+        "Eq",
+        "Ne",
+        "Gt",
+        "Ge",
+        "Lt",
+        "Le",
+        "Between",
+        "NotBetween",
+        "InList",
+        "NotIn",
+        "IsNull",
+        "NotNull",
+        "AlwaysTrue",
+        "AlwaysFalse",
     ];
     for name in names {
         let ident = syn::Ident::new(name, proc_macro2::Span::call_site());
@@ -274,7 +301,15 @@ fn all_operator_names_accepted() {
         );
         assert!(parse(tokens).is_ok(), "operator {name} rejected");
     }
-    let string_ops = ["Empty", "NotEmpty", "StartWith", "EndWith", "Contain", "OrLike", "NotLike"];
+    let string_ops = [
+        "Empty",
+        "NotEmpty",
+        "StartWith",
+        "EndWith",
+        "Contain",
+        "OrLike",
+        "NotLike",
+    ];
     for name in string_ops {
         let ident = syn::Ident::new(name, proc_macro2::Span::call_site());
         let tokens = quote!(
@@ -306,16 +341,20 @@ fn codec_must_be_valid_and_unique() {
         meta: i64
     ));
     assert_eq!(config.codec.as_deref(), Some("json"));
-    assert!(parse(quote!(
-        #[search_field(codec = "not valid")]
-        meta: i64
-    ))
-    .is_err());
-    assert!(parse(quote!(
-        #[search_field(codec = "a", codec = "b")]
-        meta: i64
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(codec = "not valid")]
+            meta: i64
+        ))
+        .is_err()
+    );
+    assert!(
+        parse(quote!(
+            #[search_field(codec = "a", codec = "b")]
+            meta: i64
+        ))
+        .is_err()
+    );
 }
 
 #[test]
@@ -325,19 +364,22 @@ fn label_must_be_valid_and_unique() {
         user_name: String
     ));
     assert_eq!(config.label.as_deref(), Some("title"));
-    assert!(parse(quote!(
-        #[search_field(label = "a", label = "b")]
-        user_name: String
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(label = "a", label = "b")]
+            user_name: String
+        ))
+        .is_err()
+    );
 }
 
 #[test]
 fn label_requires_selectable_field() {
-    assert!(parse(quote!(
-        #[search_field(label = "title", selectable = false)]
-        user_name: String
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(label = "title", selectable = false)]
+            user_name: String
+        ))
+        .is_err()
+    );
 }
-

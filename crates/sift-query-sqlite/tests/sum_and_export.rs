@@ -73,7 +73,12 @@ async fn sqlite_sum_evaluates_filtered_and_empty_scopes() {
 
     let mut buffer = Vec::new();
     let exported = NdjsonExporter::new(NdjsonExportPolicy::default())
-        .export(&search, &filtered, &ServerScope::unrestricted(), &mut buffer)
+        .export(
+            &search,
+            &filtered,
+            &ServerScope::unrestricted(),
+            &mut buffer,
+        )
         .await
         .unwrap();
     assert_eq!(exported, 2);

@@ -14,30 +14,21 @@ async fn execution_policy_guards_and_labels() -> Result<(), Box<dyn std::error::
     let zero_timeout = PgSiftQuery::with_policy(
         pool.clone(),
         QueryPolicy::default(),
-        PgExecutionPolicy {
-            timeout: std::time::Duration::ZERO,
-            ..PgExecutionPolicy::default()
-        },
+        PgExecutionPolicy::default().with_timeout(std::time::Duration::ZERO),
     );
     assert!(zero_timeout.is_err());
 
     let zero_parallel = PgSiftQuery::with_policy(
         pool.clone(),
         QueryPolicy::default(),
-        PgExecutionPolicy {
-            max_parallel_queries: 0,
-            ..PgExecutionPolicy::default()
-        },
+        PgExecutionPolicy::default().with_max_parallel_queries(0),
     );
     assert!(zero_parallel.is_err());
 
     let oversized_cache = PgSiftQuery::with_policy(
         pool.clone(),
         QueryPolicy::default(),
-        PgExecutionPolicy {
-            shape_cache_capacity: 16_385,
-            ..PgExecutionPolicy::default()
-        },
+        PgExecutionPolicy::default().with_shape_cache_capacity(16_385),
     );
     assert!(oversized_cache.is_err());
 
@@ -60,11 +51,9 @@ async fn execution_policy_guards_and_labels() -> Result<(), Box<dyn std::error::
     let narrow = PgSiftQuery::with_policy(
         pool.clone(),
         QueryPolicy::default(),
-        PgExecutionPolicy {
-            strategy: ExecutionStrategy::ParallelBestEffort,
-            max_parallel_queries: 1,
-            ..PgExecutionPolicy::default()
-        },
+        PgExecutionPolicy::default()
+            .with_strategy(ExecutionStrategy::ParallelBestEffort)
+            .with_max_parallel_queries(1),
     )?;
     let page = narrow
         .search::<WideCursor>(

@@ -24,12 +24,10 @@ fn canonical_rpc_preserves_nested_predicates_projection_order_and_paging() {
         assert_eq!(query.order(), roundtrip.order());
         assert_eq!(query.paging(), roundtrip.paging());
         assert_eq!(query.projection(), roundtrip.projection());
-        let renamed = ParamNames {
-            page: "pageNo".to_owned(),
-            size: "pageSize".to_owned(),
-            group_expr: "groups".to_owned(),
-            ..Default::default()
-        };
+        let renamed = ParamNames::default()
+            .with_page("pageNo".to_owned())
+            .with_size("pageSize".to_owned())
+            .with_group_expr("groups".to_owned());
         let remote = policy.clone().with_param_names(renamed.clone()).unwrap();
         let raw = query.to_rpc_with_names(&policy, &renamed).unwrap();
         assert_eq!(
@@ -104,10 +102,7 @@ fn rpc_preserves_compatibility_empty_results_and_enforces_transport_budgets() {
     assert_eq!(decoded.paging(), query.paging());
     let policy = QueryPolicy::new(
         ParamNames::default(),
-        QueryLimits {
-            max_raw_items: 1,
-            ..Default::default()
-        },
+        QueryLimits::default().with_max_raw_items(1),
     )
     .unwrap();
     let field = FieldRef::<TestEntity, i64, ScalarKind>::new(FieldId(0));
@@ -160,10 +155,7 @@ fn rpc_parameter_snapshot_keeps_order_and_repeated_values() {
 fn rpc_does_not_add_group_depth_to_an_already_valid_query() {
     let policy = QueryPolicy::new(
         ParamNames::default(),
-        QueryLimits {
-            max_group_depth: 2,
-            ..Default::default()
-        },
+        QueryLimits::default().with_max_group_depth(2),
     )
     .unwrap();
     let parser = ParamParser::new(&policy).unwrap();

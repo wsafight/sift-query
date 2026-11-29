@@ -314,12 +314,10 @@ async fn scan_rejects_client_paging_before_any_connection_attempt() {
         ));
     }
     assert!(
-        ScanPolicy {
-            max_rows: u32::MAX,
-            ..ScanPolicy::default()
-        }
-        .validate()
-        .is_err()
+        ScanPolicy::default()
+            .with_max_rows(u32::MAX)
+            .validate()
+            .is_err()
     );
 }
 
@@ -482,10 +480,7 @@ async fn csv_writer_errors_and_deadlines_are_explicit() {
             Poll::Ready(Ok(()))
         }
     }
-    let csv = CsvExporter::new(CsvExportPolicy {
-        timeout: Duration::from_millis(5),
-        ..CsvExportPolicy::default()
-    });
+    let csv = CsvExporter::new(CsvExportPolicy::default().with_timeout(Duration::from_millis(5)));
     assert!(matches!(
         csv.write_page(&mut Writer(false), &page(rows())).await,
         Err(PgSearchError::ExportIo(_))

@@ -328,28 +328,32 @@ mod tests {
 
     #[test]
     fn duplicate_fragment_names_are_rejected() {
-        assert!(parse(quote!(
-            fields common {
-                id: i64,
-            }
-            fields common {
-                name: String,
-            }
-        ))
-        .is_err());
+        assert!(
+            parse(quote!(
+                fields common {
+                    id: i64,
+                }
+                fields common {
+                    name: String,
+                }
+            ))
+            .is_err()
+        );
     }
 
     #[test]
     fn duplicate_mapping_names_are_rejected() {
-        assert!(parse(quote!(
-            mapping base {
-                #[search_entity(from = "a")]
-            }
-            mapping base {
-                #[search_entity(from = "b")]
-            }
-        ))
-        .is_err());
+        assert!(
+            parse(quote!(
+                mapping base {
+                    #[search_entity(from = "a")]
+                }
+                mapping base {
+                    #[search_entity(from = "b")]
+                }
+            ))
+            .is_err()
+        );
     }
 
     #[test]
@@ -401,23 +405,27 @@ mod tests {
 
     #[test]
     fn mapping_rejects_non_search_entity_attributes() {
-        assert!(parse(quote!(
-            mapping base {
-                #[derive(Clone)]
-            }
-        ))
-        .is_err());
+        assert!(
+            parse(quote!(
+                mapping base {
+                    #[derive(Clone)]
+                }
+            ))
+            .is_err()
+        );
     }
 
     #[test]
     fn mapping_rejects_trailing_content() {
-        assert!(parse(quote!(
-            mapping base {
-                #[search_entity(from = "users")]
-                extra
-            }
-        ))
-        .is_err());
+        assert!(
+            parse(quote!(
+                mapping base {
+                    #[search_entity(from = "users")]
+                    extra
+                }
+            ))
+            .is_err()
+        );
     }
 
     #[test]
@@ -464,12 +472,14 @@ mod tests {
 
     #[test]
     fn trailing_comma_optional_in_field_list() {
-        assert!(parse(quote!(
-            struct User {
-                id: i64
-            }
-        ))
-        .is_ok());
+        assert!(
+            parse(quote!(
+                struct User {
+                    id: i64,
+                }
+            ))
+            .is_ok()
+        );
     }
 
     #[test]

@@ -26,11 +26,9 @@ async fn a_window_query_reports_a_timeout() -> Result<(), Box<dyn std::error::Er
     let search = PgSiftQuery::with_policy(
         pool.clone(),
         QueryPolicy::default(),
-        PgExecutionPolicy {
-            timeout: std::time::Duration::from_millis(100),
-            count_strategy: CountStrategy::WindowWhenPossible,
-            ..PgExecutionPolicy::default()
-        },
+        PgExecutionPolicy::default()
+            .with_timeout(std::time::Duration::from_millis(100))
+            .with_count_strategy(CountStrategy::WindowWhenPossible),
     )?;
     let error = search
         .search_list::<SlowWindow>(&RawParams::parse("")?, &ServerScope::unrestricted())

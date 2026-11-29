@@ -25,10 +25,7 @@ async fn timeout_keeps_the_pool_usable() -> Result<(), Box<dyn std::error::Error
     let search = PgSiftQuery::with_policy(
         pool.clone(),
         sift_query::QueryPolicy::default(),
-        PgExecutionPolicy {
-            timeout: std::time::Duration::from_millis(100),
-            ..PgExecutionPolicy::default()
-        },
+        PgExecutionPolicy::default().with_timeout(std::time::Duration::from_millis(100)),
     )?;
     let raw = RawParams::parse("")?;
     let error = search

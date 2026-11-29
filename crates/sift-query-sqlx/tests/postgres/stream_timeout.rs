@@ -27,10 +27,7 @@ async fn a_streaming_query_reports_a_timeout() -> Result<(), Box<dyn std::error:
     let search = PgSiftQuery::with_policy(
         pool.clone(),
         QueryPolicy::default(),
-        PgExecutionPolicy {
-            timeout: std::time::Duration::from_millis(150),
-            ..PgExecutionPolicy::default()
-        },
+        PgExecutionPolicy::default().with_timeout(std::time::Duration::from_millis(150)),
     )?;
     let mut stream =
         search.search_stream::<SlowStream>(&RawParams::parse("")?, &ServerScope::unrestricted())?;

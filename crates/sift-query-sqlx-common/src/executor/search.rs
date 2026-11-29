@@ -243,8 +243,10 @@ where
             .await
     }
 
-
-    pub(crate) async fn fetch_typed<E>(&self, rendered: RenderedQuery) -> Result<Vec<E>, SearchError>
+    pub(crate) async fn fetch_typed<E>(
+        &self,
+        rendered: RenderedQuery,
+    ) -> Result<Vec<E>, SearchError>
     where
         E: SearchEntity + Send + Unpin + for<'r> FromRow<'r, <B::Database as Database>::Row>,
     {
@@ -258,5 +260,4 @@ where
         .map_err(|_| SearchError::Timeout(TimeoutStage::ListQuery))?
         .map_err(SearchError::Sql)
     }
-
 }

@@ -314,10 +314,7 @@ async fn exercises_every_execution_target() -> Result<(), Box<dyn std::error::Er
     let windowed = PgSiftQuery::with_policy(
         pool.clone(),
         QueryPolicy::default(),
-        PgExecutionPolicy {
-            count_strategy: CountStrategy::WindowWhenPossible,
-            ..PgExecutionPolicy::default()
-        },
+        PgExecutionPolicy::default().with_count_strategy(CountStrategy::WindowWhenPossible),
     )?;
     let window_map = windowed
         .search_map::<Wide>(&RawParams::parse("onlySelect=id&size=1")?, &scope)
@@ -355,10 +352,7 @@ async fn exercises_every_execution_target() -> Result<(), Box<dyn std::error::Er
     let cached = PgSiftQuery::with_policy(
         pool.clone(),
         QueryPolicy::default(),
-        PgExecutionPolicy {
-            shape_cache_capacity: 4,
-            ..PgExecutionPolicy::default()
-        },
+        PgExecutionPolicy::default().with_shape_cache_capacity(4),
     )?;
     let _ = cached
         .search::<WideCursor>(&RawParams::parse("")?, &cursor_scope)
@@ -380,10 +374,7 @@ async fn exercises_every_execution_target() -> Result<(), Box<dyn std::error::Er
         let no_list = PgSiftQuery::with_policy(
             pool.clone(),
             QueryPolicy::default(),
-            PgExecutionPolicy {
-                strategy,
-                ..PgExecutionPolicy::default()
-            },
+            PgExecutionPolicy::default().with_strategy(strategy),
         )?;
         let page = no_list
             .search::<WideCursor>(&RawParams::parse("size=0")?, &cursor_scope)

@@ -16,6 +16,7 @@ macro_rules! define_portable_facade {
         row: $row:ty $(,)?
     ) => {
         #[derive(Debug, Clone, Copy)]
+        #[non_exhaustive]
         pub struct $policy {
             pub timeout: ::std::time::Duration,
         }
@@ -25,6 +26,15 @@ macro_rules! define_portable_facade {
                 Self {
                     timeout: ::std::time::Duration::from_secs(5),
                 }
+            }
+        }
+
+        impl $policy {
+            /// Builder-style setter: chain on `Self::default()` instead of
+            /// struct literal syntax, which `#[non_exhaustive]` reserves.
+            #[must_use]
+            pub fn with_timeout(self, timeout: ::std::time::Duration) -> Self {
+                Self { timeout }
             }
         }
 

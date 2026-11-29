@@ -112,10 +112,7 @@ async fn p0_contracts_against_postgres() -> Result<(), Box<dyn std::error::Error
     let search = PgSiftQuery::with_policy(
         pool.clone(),
         QueryPolicy::default(),
-        PgExecutionPolicy {
-            shape_cache_capacity: 32,
-            ..Default::default()
-        },
+        PgExecutionPolicy::default().with_shape_cache_capacity(32),
     )?
     .with_scan_concurrency(1, 0)?
     .with_query_observer(Recorder(recorded.clone()))
@@ -190,10 +187,7 @@ async fn p0_contracts_against_postgres() -> Result<(), Box<dyn std::error::Error
         let enriched = PgSiftQuery::with_policy(
             pool.clone(),
             QueryPolicy::default(),
-            PgExecutionPolicy {
-                count_strategy: strategy,
-                ..PgExecutionPolicy::default()
-            },
+            PgExecutionPolicy::default().with_count_strategy(strategy),
         )?
         .with_page_enricher(labels())
         .search_map::<Item>(&raw, &scope)
@@ -235,11 +229,10 @@ async fn p0_contracts_against_postgres() -> Result<(), Box<dyn std::error::Error
 
     // At the exact cap the scan succeeds; an extra row is a terminal error,
     // never a silent truncation. Early drop releases the dedicated scan permit.
-    let policy = ScanPolicy {
-        max_rows: 3,
-        batch_size: 1,
-        timeout: Duration::from_secs(5),
-    };
+    let policy = ScanPolicy::default()
+        .with_max_rows(3)
+        .with_batch_size(1)
+        .with_timeout(Duration::from_secs(5));
     assert_eq!(
         search
             .scan_stream::<Item>(&raw, &scope, policy)?
@@ -248,14 +241,7 @@ async fn p0_contracts_against_postgres() -> Result<(), Box<dyn std::error::Error
             .len(),
         3
     );
-    let mut scan = search.scan_map_stream::<Item>(
-        &raw,
-        &scope,
-        ScanPolicy {
-            max_rows: 2,
-            ..policy
-        },
-    )?;
+    let mut scan = search.scan_map_stream::<Item>(&raw, &scope, policy.with_max_rows(2))?;
     assert!(scan.try_next().await?.is_some());
     assert!(scan.try_next().await?.is_some());
     assert!(matches!(
@@ -281,11 +267,12 @@ async fn p0_contracts_against_postgres() -> Result<(), Box<dyn std::error::Error
     drop(connection);
 
     // Streaming CSV writes each bounded batch and reports a partial failure.
-    let csv = CsvExporter::new(CsvExportPolicy {
-        max_rows: 3,
-        batch_size: 1,
-        timeout: Duration::from_secs(5),
-    })
+    let csv = CsvExporter::new(
+        CsvExportPolicy::default()
+            .with_max_rows(3)
+            .with_batch_size(1)
+            .with_timeout(Duration::from_secs(5)),
+    )
     .with_columns([CsvColumn::new("id", "ID"), CsvColumn::new("name", "Name")]);
     let mut bytes = Vec::new();
     assert_eq!(
@@ -297,17 +284,19 @@ async fn p0_contracts_against_postgres() -> Result<(), Box<dyn std::error::Error
         String::from_utf8(bytes)?,
         "ID,Name\n1,Alice\n2,Bob\n3,'=cmd\n"
     );
-    let csv = CsvExporter::new(CsvExportPolicy {
-        max_rows: 2,
-        batch_size: 1,
-        timeout: Duration::from_secs(5),
-    });
+    let csv = CsvExporter::new(
+        CsvExportPolicy::default()
+            .with_max_rows(2)
+            .with_batch_size(1)
+            .with_timeout(Duration::from_secs(5)),
+    );
     let mut labeled_bytes = Vec::new();
-    let labeled_csv = CsvExporter::new(CsvExportPolicy {
-        max_rows: 3,
-        batch_size: 2,
-        timeout: Duration::from_secs(5),
-    })
+    let labeled_csv = CsvExporter::new(
+        CsvExportPolicy::default()
+            .with_max_rows(3)
+            .with_batch_size(2)
+            .with_timeout(Duration::from_secs(5)),
+    )
     .with_columns([
         CsvColumn::new("id", "ID"),
         CsvColumn::label("status", "Status"),
@@ -369,10 +358,7 @@ async fn p0_contracts_against_postgres() -> Result<(), Box<dyn std::error::Error
         let incompatible = PgSiftQuery::with_policy(
             pool.clone(),
             QueryPolicy::default(),
-            PgExecutionPolicy {
-                strategy,
-                ..PgExecutionPolicy::default()
-            },
+            PgExecutionPolicy::default().with_strategy(strategy),
         )?;
         assert!(matches!(
             incompatible

@@ -1,9 +1,7 @@
 extern crate sift_query_core as sift_query;
 
 use sift_query_derive::SearchEntity;
-use sift_query_sqlx_common::{
-    ContextPoolRouter, PoolRouteError, PoolRouterTable, PoolSelector,
-};
+use sift_query_sqlx_common::{ContextPoolRouter, PoolRouteError, PoolRouterTable, PoolSelector};
 
 #[derive(Debug, SearchEntity)]
 #[search_entity(stable_order = "id:asc")]
@@ -55,10 +53,13 @@ impl PoolSelector<u8> for FailingSelector {
 #[test]
 fn pool_names_are_validated_strictly() {
     for bad in ["", "../bad", "a b", "a.b", "a/b", "a\u{0}b", "pool!"] {
-        assert!(matches!(
-            ContextPoolRouter::<u8>::default().register_pool(bad),
-            Err(PoolRouteError::InvalidName)
-        ), "{bad:?} must be rejected");
+        assert!(
+            matches!(
+                ContextPoolRouter::<u8>::default().register_pool(bad),
+                Err(PoolRouteError::InvalidName)
+            ),
+            "{bad:?} must be rejected"
+        );
     }
     let too_long = "p".repeat(65);
     assert!(matches!(
@@ -66,9 +67,17 @@ fn pool_names_are_validated_strictly() {
         Err(PoolRouteError::InvalidName)
     ));
     let exact = "p".repeat(64);
-    assert!(ContextPoolRouter::<u8>::default().register_pool(exact).is_ok());
+    assert!(
+        ContextPoolRouter::<u8>::default()
+            .register_pool(exact)
+            .is_ok()
+    );
     for good in ["primary", "read-replica", "pool_2", "A9"] {
-        assert!(ContextPoolRouter::<u8>::default().register_pool(good).is_ok());
+        assert!(
+            ContextPoolRouter::<u8>::default()
+                .register_pool(good)
+                .is_ok()
+        );
     }
 }
 
@@ -115,7 +124,11 @@ fn route_entity_requires_a_registered_pool() {
     ));
     let router = router.route_entity::<Routed>("primary").unwrap();
     assert_eq!(router.route_for::<Routed>(), Some("primary"));
-    assert_eq!(router.route_for::<Unrouted>(), Some("primary"), "falls back to default");
+    assert_eq!(
+        router.route_for::<Unrouted>(),
+        Some("primary"),
+        "falls back to default"
+    );
 }
 
 #[test]
@@ -129,10 +142,15 @@ fn select_prefers_non_empty_selector_results_but_validates_membership() {
         .unwrap();
 
     // Empty selector result falls back to the entity route.
-    assert_eq!(router.select::<Routed, _>(&0, &EmptySelector).unwrap(), "archive");
+    assert_eq!(
+        router.select::<Routed, _>(&0, &EmptySelector).unwrap(),
+        "archive"
+    );
     // A valid selector result wins over the entity route.
     assert_eq!(
-        router.select::<Routed, _>(&0, &FixedSelector("primary")).unwrap(),
+        router
+            .select::<Routed, _>(&0, &FixedSelector("primary"))
+            .unwrap(),
         "primary"
     );
     // Selecting an unregistered pool is an error, never a silent fallback.
@@ -168,7 +186,11 @@ fn pool_router_table_resolves_entity_and_named_searchers() {
     assert_eq!(table.named_count(), 2);
     assert_eq!(table.route_count(), 1);
     assert_eq!(*table.searcher::<Routed>().unwrap(), 2);
-    assert_eq!(*table.searcher::<Unrouted>().unwrap(), 1, "default fallback");
+    assert_eq!(
+        *table.searcher::<Unrouted>().unwrap(),
+        1,
+        "default fallback"
+    );
     assert_eq!(*table.named_searcher("primary").unwrap(), 1);
     assert!(matches!(
         table.named_searcher("ghost"),
@@ -210,10 +232,22 @@ fn searcher_with_context_fails_closed_on_unregistered_pools() {
         .with_default_named("primary")
         .unwrap();
     // Empty selector output resolves through entity route/default.
-    assert_eq!(*table.searcher_with_context::<Routed, _>(&0, &EmptySelector).unwrap(), 2);
-    assert_eq!(*table.searcher_with_context::<Unrouted, _>(&0, &EmptySelector).unwrap(), 1);
     assert_eq!(
-        *table.searcher_with_context::<Routed, _>(&0, &FixedSelector("primary")).unwrap(),
+        *table
+            .searcher_with_context::<Routed, _>(&0, &EmptySelector)
+            .unwrap(),
+        2
+    );
+    assert_eq!(
+        *table
+            .searcher_with_context::<Unrouted, _>(&0, &EmptySelector)
+            .unwrap(),
+        1
+    );
+    assert_eq!(
+        *table
+            .searcher_with_context::<Routed, _>(&0, &FixedSelector("primary"))
+            .unwrap(),
         1
     );
     assert!(matches!(

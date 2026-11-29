@@ -1,7 +1,10 @@
 extern crate sift_query_core as sift_query;
 
 use futures_util::StreamExt;
-use sift_query::{CursorValue, PagingMode, QueryBuilder, QueryPlan, QueryPolicy, QueryTarget, ServerScope, SortOrder};
+use sift_query::{
+    CursorValue, PagingMode, QueryBuilder, QueryPlan, QueryPolicy, QueryTarget, ServerScope,
+    SortOrder,
+};
 use sift_query_derive::SearchEntity;
 use sift_query_sqlx_common::{
     CursorPage, Page, ScanPolicy, SearchError, TimeoutStage, bound_scan, cursor_page_size,
@@ -20,7 +23,9 @@ struct Item {
     name: String,
 }
 
-fn plan_with(paging: impl FnOnce(QueryBuilder<'_, Item>) -> QueryBuilder<'_, Item>) -> QueryPlan<Item> {
+fn plan_with(
+    paging: impl FnOnce(QueryBuilder<'_, Item>) -> QueryBuilder<'_, Item>,
+) -> QueryPlan<Item> {
     let policy = QueryPolicy::default();
     let query = paging(QueryBuilder::<Item>::new(&policy)).build().unwrap();
     QueryPlan::new(&query, &ServerScope::unrestricted(), QueryTarget::TypedList).unwrap()
@@ -35,7 +40,10 @@ fn empty_pages_have_no_continuation() {
     let page: Page<u8> = Page::empty();
     assert_eq!(page.data, [] as [u8; 0]);
     assert_eq!(page.total_count, 0);
-    assert_eq!(page.summaries, [] as [sift_query_sqlx_common::SummaryValue; 0]);
+    assert_eq!(
+        page.summaries,
+        [] as [sift_query_sqlx_common::SummaryValue; 0]
+    );
     assert!(page.next_cursor.is_none());
     let cursor_page: CursorPage<u8> = CursorPage::empty();
     assert_eq!(cursor_page.data, [] as [u8; 0]);
@@ -48,16 +56,20 @@ fn scan_policy_validate_rejects_degenerate_budgets() {
     let base = ScanPolicy::default();
     assert!(base.validate().is_ok());
     for policy in [
-        ScanPolicy { max_rows: 0, ..base },
-        ScanPolicy { max_rows: u32::MAX, ..base },
-        ScanPolicy { batch_size: 0, ..base },
-        ScanPolicy { batch_size: 16_385, ..base },
-        ScanPolicy { timeout: Duration::ZERO, ..base },
+        base.with_max_rows(0),
+        base.with_max_rows(u32::MAX),
+        base.with_batch_size(0),
+        base.with_batch_size(16_385),
+        base.with_timeout(Duration::ZERO),
     ] {
         assert!(policy.validate().is_err(), "{policy:?} must be rejected");
     }
-    assert!(ScanPolicy { batch_size: 16_384, ..base }.validate().is_ok());
-    assert!(ScanPolicy { timeout: Duration::from_nanos(1), ..base }.validate().is_ok());
+    assert!(base.with_batch_size(16_384).validate().is_ok());
+    assert!(
+        base.with_timeout(Duration::from_nanos(1))
+            .validate()
+            .is_ok()
+    );
     assert_eq!(ScanPolicy::default().max_rows, 10_000);
 }
 
@@ -73,11 +85,13 @@ fn scan_plan_rejects_explicit_user_paging() {
 
 #[test]
 fn scan_plan_rewrites_paging_to_a_single_bounded_fetch() {
-    let plan = scan_plan(simple_plan(), ScanPolicy {
-        max_rows: 50,
-        batch_size: 10,
-        timeout: Duration::from_secs(5),
-    })
+    let plan = scan_plan(
+        simple_plan(),
+        ScanPolicy::default()
+            .with_max_rows(50)
+            .with_batch_size(10)
+            .with_timeout(Duration::from_secs(5)),
+    )
     .unwrap();
     assert_eq!(plan.paging.size, 51, "size is max_rows + 1 probe");
     assert_eq!(plan.paging.offset, 0);
@@ -103,7 +117,10 @@ fn cursor_page_size_requires_cursor_mode_and_bumps_size() {
 fn cursor_helpers_short_circuit_without_cursor_mode_or_row() {
     let policy = QueryPolicy::default();
     let plan = simple_plan();
-    let row = Item { id: 1, name: "a".to_owned() };
+    let row = Item {
+        id: 1,
+        name: "a".to_owned(),
+    };
     assert_eq!(entity_cursor(&policy, &plan, Some(&row)).unwrap(), None);
     assert_eq!(map_cursor(&policy, &plan, None).unwrap(), None);
 
@@ -119,7 +136,10 @@ fn cursor_helpers_require_a_configured_codec() {
     let policy = QueryPolicy::default();
     let mut plan = simple_plan();
     plan.paging.mode = PagingMode::Cursor(None);
-    let row = Item { id: 3, name: "x".to_owned() };
+    let row = Item {
+        id: 3,
+        name: "x".to_owned(),
+    };
     assert!(entity_cursor(&policy, &plan, Some(&row)).is_err());
     let mut map = sift_query_sqlx_common::RowMap::new();
     map.insert("id".to_owned(), sift_query::RowValue::I64(3));
@@ -132,7 +152,10 @@ fn entity_cursor_round_trips_through_the_signed_codec() {
     let policy = QueryPolicy::default().with_cursor_codec(codec);
     let mut plan = simple_plan();
     plan.paging.mode = PagingMode::Cursor(None);
-    let row = Item { id: 42, name: "z".to_owned() };
+    let row = Item {
+        id: 42,
+        name: "z".to_owned(),
+    };
     let token = entity_cursor(&policy, &plan, Some(&row))
         .unwrap()
         .expect("cursor token");
@@ -140,10 +163,11 @@ fn entity_cursor_round_trips_through_the_signed_codec() {
     let cursor = codec.decode::<Item>(&token, &plan.order).unwrap();
     // The plan orders by id only (default order collapses to stable id).
     let values = cursor.values();
-    assert!(values.iter().any(|value| matches!(
-        value,
-        CursorValue::Scalar(sift_query::ScalarValue::I64(42))
-    )));
+    assert!(
+        values
+            .iter()
+            .any(|value| matches!(value, CursorValue::Scalar(sift_query::ScalarValue::I64(42))))
+    );
 }
 
 #[test]
@@ -178,11 +202,10 @@ async fn bound_scan_enforces_the_row_budget() {
     let rows: Vec<Result<u32, SearchError>> = (0..10).map(Ok).collect();
     let stream: sift_query_sqlx_common::SearchStream<u32> =
         Box::pin(futures_util::stream::iter(rows));
-    let policy = ScanPolicy {
-        max_rows: 3,
-        batch_size: 2,
-        timeout: Duration::from_secs(5),
-    };
+    let policy = ScanPolicy::default()
+        .with_max_rows(3)
+        .with_batch_size(2)
+        .with_timeout(Duration::from_secs(5));
     let mut bounded = bound_scan(active, waiting, stream, policy);
     let mut values = Vec::new();
     let mut failure = None;
@@ -209,14 +232,11 @@ async fn bound_scan_passes_through_rows_within_budget() {
     let rows: Vec<Result<u32, SearchError>> = (0..3).map(Ok).collect();
     let stream: sift_query_sqlx_common::SearchStream<u32> =
         Box::pin(futures_util::stream::iter(rows));
-    let policy = ScanPolicy {
-        max_rows: 3,
-        batch_size: 256,
-        timeout: Duration::from_secs(5),
-    };
-    let collected: Vec<_> = bound_scan(active, waiting, stream, policy)
-        .collect()
-        .await;
+    let policy = ScanPolicy::default()
+        .with_max_rows(3)
+        .with_batch_size(256)
+        .with_timeout(Duration::from_secs(5));
+    let collected: Vec<_> = bound_scan(active, waiting, stream, policy).collect().await;
     assert_eq!(collected.len(), 3);
     assert!(collected.iter().all(std::result::Result::is_ok));
 }
@@ -229,11 +249,10 @@ async fn bound_scan_fails_closed_when_the_waiting_queue_is_full() {
     let rows: Vec<Result<u32, SearchError>> = vec![Ok(1)];
     let stream: sift_query_sqlx_common::SearchStream<u32> =
         Box::pin(futures_util::stream::iter(rows));
-    let policy = ScanPolicy {
-        max_rows: 10,
-        batch_size: 1,
-        timeout: Duration::from_secs(5),
-    };
+    let policy = ScanPolicy::default()
+        .with_max_rows(10)
+        .with_batch_size(1)
+        .with_timeout(Duration::from_secs(5));
     let mut bounded = bound_scan(active, waiting, stream, policy);
     match bounded.next().await {
         Some(Err(SearchError::ScanQueueFull)) => {}
@@ -250,11 +269,10 @@ async fn bound_scan_times_out_waiting_for_a_permit() {
     let rows: Vec<Result<u32, SearchError>> = vec![Ok(1)];
     let stream: sift_query_sqlx_common::SearchStream<u32> =
         Box::pin(futures_util::stream::iter(rows));
-    let policy = ScanPolicy {
-        max_rows: 10,
-        batch_size: 1,
-        timeout: Duration::from_millis(20),
-    };
+    let policy = ScanPolicy::default()
+        .with_max_rows(10)
+        .with_batch_size(1)
+        .with_timeout(Duration::from_millis(20));
     let mut bounded = bound_scan(active, waiting, stream, policy);
     match bounded.next().await {
         Some(Err(SearchError::Timeout(TimeoutStage::Scan))) => {}
@@ -276,14 +294,11 @@ async fn bound_scan_propagates_inner_stream_errors() {
     ];
     let stream: sift_query_sqlx_common::SearchStream<u32> =
         Box::pin(futures_util::stream::iter(rows));
-    let policy = ScanPolicy {
-        max_rows: 10,
-        batch_size: 1,
-        timeout: Duration::from_secs(5),
-    };
-    let collected: Vec<_> = bound_scan(active, waiting, stream, policy)
-        .collect()
-        .await;
+    let policy = ScanPolicy::default()
+        .with_max_rows(10)
+        .with_batch_size(1)
+        .with_timeout(Duration::from_secs(5));
+    let collected: Vec<_> = bound_scan(active, waiting, stream, policy).collect().await;
     assert_eq!(collected.len(), 2);
     assert!(matches!(collected[0], Ok(1)));
     assert!(matches!(collected[1], Err(SearchError::Decode { .. })));

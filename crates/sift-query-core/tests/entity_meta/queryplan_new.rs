@@ -98,10 +98,7 @@ fn a_query_is_bound_to_the_policy_that_parsed_it() {
 
     // Reusing a parsed query under a different policy is rejected, which is
     // what keeps cached queries from escaping their configuration.
-    let limits = sift_query_core::QueryLimits {
-        max_conditions: 8,
-        ..sift_query_core::QueryLimits::default()
-    };
+    let limits = sift_query_core::QueryLimits::default().with_max_conditions(8);
     let other = QueryPolicy::new(sift_query_core::ParamNames::default(), limits).unwrap();
     assert_eq!(
         (&query).into_user_query(&other).unwrap_err(),

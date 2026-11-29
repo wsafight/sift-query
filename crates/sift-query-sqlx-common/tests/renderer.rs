@@ -45,13 +45,17 @@ struct Score {
     total: i64,
 }
 
-fn user_plan(build: impl FnOnce(QueryBuilder<'_, User>) -> QueryBuilder<'_, User>) -> QueryPlan<User> {
+fn user_plan(
+    build: impl FnOnce(QueryBuilder<'_, User>) -> QueryBuilder<'_, User>,
+) -> QueryPlan<User> {
     let policy = QueryPolicy::default();
     let query = build(QueryBuilder::<User>::new(&policy)).build().unwrap();
     QueryPlan::new(&query, &ServerScope::unrestricted(), QueryTarget::TypedList).unwrap()
 }
 
-fn score_plan(build: impl FnOnce(QueryBuilder<'_, Score>) -> QueryBuilder<'_, Score>) -> QueryPlan<Score> {
+fn score_plan(
+    build: impl FnOnce(QueryBuilder<'_, Score>) -> QueryBuilder<'_, Score>,
+) -> QueryPlan<Score> {
     let policy = QueryPolicy::default();
     let query = build(QueryBuilder::<Score>::new(&policy)).build().unwrap();
     QueryPlan::new(&query, &ServerScope::unrestricted(), QueryTarget::MapPage).unwrap()
@@ -59,13 +63,34 @@ fn score_plan(build: impl FnOnce(QueryBuilder<'_, Score>) -> QueryBuilder<'_, Sc
 
 #[test]
 fn summary_output_type_maps_numeric_aggregates() {
-    assert_eq!(summary_output_type(AggregateFn::Sum, ValueType::I32).unwrap(), ValueType::I64);
-    assert_eq!(summary_output_type(AggregateFn::Sum, ValueType::I64).unwrap(), ValueType::I64);
-    assert_eq!(summary_output_type(AggregateFn::Sum, ValueType::F32).unwrap(), ValueType::F64);
-    assert_eq!(summary_output_type(AggregateFn::Sum, ValueType::F64).unwrap(), ValueType::F64);
-    assert_eq!(summary_output_type(AggregateFn::Avg, ValueType::I32).unwrap(), ValueType::F64);
-    assert_eq!(summary_output_type(AggregateFn::Min, ValueType::Text).unwrap(), ValueType::Text);
-    assert_eq!(summary_output_type(AggregateFn::Max, ValueType::Bool).unwrap(), ValueType::Bool);
+    assert_eq!(
+        summary_output_type(AggregateFn::Sum, ValueType::I32).unwrap(),
+        ValueType::I64
+    );
+    assert_eq!(
+        summary_output_type(AggregateFn::Sum, ValueType::I64).unwrap(),
+        ValueType::I64
+    );
+    assert_eq!(
+        summary_output_type(AggregateFn::Sum, ValueType::F32).unwrap(),
+        ValueType::F64
+    );
+    assert_eq!(
+        summary_output_type(AggregateFn::Sum, ValueType::F64).unwrap(),
+        ValueType::F64
+    );
+    assert_eq!(
+        summary_output_type(AggregateFn::Avg, ValueType::I32).unwrap(),
+        ValueType::F64
+    );
+    assert_eq!(
+        summary_output_type(AggregateFn::Min, ValueType::Text).unwrap(),
+        ValueType::Text
+    );
+    assert_eq!(
+        summary_output_type(AggregateFn::Max, ValueType::Bool).unwrap(),
+        ValueType::Bool
+    );
     for unsupported in [ValueType::Text, ValueType::Bool, ValueType::Bytes] {
         assert!(summary_output_type(AggregateFn::Sum, unsupported).is_err());
         assert!(summary_output_type(AggregateFn::Avg, unsupported).is_err());
@@ -77,15 +102,34 @@ fn summary_output_type_maps_numeric_aggregates() {
 fn render_list_composes_select_where_order_and_paging() {
     let plan = user_plan(|builder| builder.eq(UserFields::ID, 7_i64));
     let rendered = Renderer::new(Dialect::MySql).render_list(&plan).unwrap();
-    assert!(rendered.sql.starts_with("SELECT u.id AS `id`, u.name AS `name`"), "{}", rendered.sql);
+    assert!(
+        rendered
+            .sql
+            .starts_with("SELECT u.id AS `id`, u.name AS `name`"),
+        "{}",
+        rendered.sql
+    );
     assert!(rendered.sql.contains("FROM app_user u"));
-    assert!(rendered.sql.contains("WHERE u.deleted = false AND u.id = ?"), "{}", rendered.sql);
+    assert!(
+        rendered
+            .sql
+            .contains("WHERE u.deleted = false AND u.id = ?"),
+        "{}",
+        rendered.sql
+    );
     assert!(rendered.sql.contains("ORDER BY"), "{}", rendered.sql);
-    assert!(rendered.sql.ends_with("LIMIT ? OFFSET ?"), "{}", rendered.sql);
+    assert!(
+        rendered.sql.ends_with("LIMIT ? OFFSET ?"),
+        "{}",
+        rendered.sql
+    );
     // Binds: predicate value, then limit, then offset.
     assert_eq!(rendered.binds.len(), 3);
     assert_eq!(rendered.binds[0], ScalarValue::I64(7));
-    assert_eq!(rendered.binds[1], ScalarValue::I64(i64::from(plan.paging.size)));
+    assert_eq!(
+        rendered.binds[1],
+        ScalarValue::I64(i64::from(plan.paging.size))
+    );
     assert_eq!(rendered.binds[2], ScalarValue::I64(0));
 }
 
@@ -125,10 +169,17 @@ fn null_ordering_uses_portable_is_null_tiebreakers() {
 fn like_operators_escape_wildcards_and_add_escape_clause() {
     let plan = user_plan(|builder| builder.starts_with(UserFields::NAME, "a%b_c!d"));
     let rendered = Renderer::new(Dialect::MySql).render_list(&plan).unwrap();
-    assert!(rendered.sql.contains("u.name LIKE ? ESCAPE '!'"), "{}", rendered.sql);
+    assert!(
+        rendered.sql.contains("u.name LIKE ? ESCAPE '!'"),
+        "{}",
+        rendered.sql
+    );
     match &rendered.binds[0] {
         ScalarValue::Text(pattern) => {
-            assert_eq!(pattern, "a!%b!_c!!d%", "wildcards escaped, trailing wildcard added");
+            assert_eq!(
+                pattern, "a!%b!_c!!d%",
+                "wildcards escaped, trailing wildcard added"
+            );
         }
         other => panic!("expected text bind, got {other:?}"),
     }
@@ -141,10 +192,18 @@ fn like_operators_escape_wildcards_and_add_escape_clause() {
 fn in_list_expands_placeholders_per_element() {
     let plan = user_plan(|builder| builder.in_list(UserFields::ID, [1_i64, 2, 3]));
     let rendered = Renderer::new(Dialect::MySql).render_list(&plan).unwrap();
-    assert!(rendered.sql.contains("u.id IN (?, ?, ?)"), "{}", rendered.sql);
+    assert!(
+        rendered.sql.contains("u.id IN (?, ?, ?)"),
+        "{}",
+        rendered.sql
+    );
     assert_eq!(
         rendered.binds[..3],
-        [ScalarValue::I64(1), ScalarValue::I64(2), ScalarValue::I64(3)]
+        [
+            ScalarValue::I64(1),
+            ScalarValue::I64(2),
+            ScalarValue::I64(3)
+        ]
     );
 }
 
@@ -152,7 +211,11 @@ fn in_list_expands_placeholders_per_element() {
 fn case_insensitive_eq_wraps_both_sides_in_lower() {
     let plan = user_plan(|builder| builder.eq_ignore_case(UserFields::NAME, "ALICE"));
     let rendered = Renderer::new(Dialect::MySql).render_list(&plan).unwrap();
-    assert!(rendered.sql.contains("LOWER(u.name) = LOWER(?)"), "{}", rendered.sql);
+    assert!(
+        rendered.sql.contains("LOWER(u.name) = LOWER(?)"),
+        "{}",
+        rendered.sql
+    );
 }
 
 #[test]
@@ -169,7 +232,9 @@ fn render_list_rejects_count_plans() {
     let policy = QueryPolicy::default();
     let query = QueryBuilder::<User>::new(&policy).build().unwrap();
     let plan = QueryPlan::new(&query, &ServerScope::unrestricted(), QueryTarget::Count).unwrap();
-    let error = Renderer::new(Dialect::MySql).render_list(&plan).unwrap_err();
+    let error = Renderer::new(Dialect::MySql)
+        .render_list(&plan)
+        .unwrap_err();
     assert_eq!(error, RenderError::WrongTarget);
 }
 
@@ -177,7 +242,13 @@ fn render_list_rejects_count_plans() {
 fn render_count_is_flat_for_plain_entities() {
     let plan = user_plan(|builder| builder.eq(UserFields::ID, 1_i64));
     let rendered = Renderer::new(Dialect::MySql).render_count(&plan).unwrap();
-    assert!(rendered.sql.starts_with("SELECT COUNT(*) AS sq_count FROM app_user u"), "{}", rendered.sql);
+    assert!(
+        rendered
+            .sql
+            .starts_with("SELECT COUNT(*) AS sq_count FROM app_user u"),
+        "{}",
+        rendered.sql
+    );
     assert!(!rendered.sql.contains("sq_source"));
     // Count queries never bind paging values.
     assert_eq!(rendered.binds.len(), 1);
@@ -187,8 +258,18 @@ fn render_count_is_flat_for_plain_entities() {
 fn grouped_entities_count_through_a_subquery() {
     let plan = score_plan(|builder| builder);
     let rendered = Renderer::new(Dialect::MySql).render_count(&plan).unwrap();
-    assert!(rendered.sql.starts_with("SELECT COUNT(*) AS sq_count FROM (SELECT"), "{}", rendered.sql);
-    assert!(rendered.sql.contains("GROUP BY s.course_id"), "{}", rendered.sql);
+    assert!(
+        rendered
+            .sql
+            .starts_with("SELECT COUNT(*) AS sq_count FROM (SELECT"),
+        "{}",
+        rendered.sql
+    );
+    assert!(
+        rendered.sql.contains("GROUP BY s.course_id"),
+        "{}",
+        rendered.sql
+    );
     assert!(rendered.sql.ends_with(") sq_source"), "{}", rendered.sql);
 }
 
@@ -203,7 +284,11 @@ fn render_cluster_adds_summary_aggregates() {
         .render_cluster(&plan, Some(&options))
         .unwrap();
     assert!(rendered.sql.contains("SUM("), "{}", rendered.sql);
-    assert!(rendered.sql.contains("COUNT(*) AS `sq_count`"), "{}", rendered.sql);
+    assert!(
+        rendered.sql.contains("COUNT(*) AS `sq_count`"),
+        "{}",
+        rendered.sql
+    );
     // Aggregate input type validation: TEXT fields cannot be summed.
     let user_plan = user_plan(|builder| builder);
     let options = SearchOptions::<User>::builder()
@@ -223,7 +308,11 @@ fn templates_rebuild_binds_for_the_same_shape_with_new_values() {
     let second = renderer.render_list(&second_plan).unwrap();
     assert_eq!(first.sql, second.sql, "same shape renders identical SQL");
     assert_eq!(first.shape_id, second.shape_id);
-    assert_eq!(second.binds[0], ScalarValue::I64(2), "binds rebuilt from the new plan");
+    assert_eq!(
+        second.binds[0],
+        ScalarValue::I64(2),
+        "binds rebuilt from the new plan"
+    );
 
     // A structurally different query produces different SQL.
     let third_plan = user_plan(|builder| builder.gt(UserFields::ID, 5_i64));
@@ -235,7 +324,11 @@ fn templates_rebuild_binds_for_the_same_shape_with_new_values() {
 fn between_requires_exactly_two_bound_values() {
     let plan = user_plan(|builder| builder.between(UserFields::ID, 1_i64, 9_i64));
     let rendered = Renderer::new(Dialect::MySql).render_list(&plan).unwrap();
-    assert!(rendered.sql.contains("u.id BETWEEN ? AND ?"), "{}", rendered.sql);
+    assert!(
+        rendered.sql.contains("u.id BETWEEN ? AND ?"),
+        "{}",
+        rendered.sql
+    );
     assert_eq!(rendered.binds[0], ScalarValue::I64(1));
     assert_eq!(rendered.binds[1], ScalarValue::I64(9));
 }
@@ -272,17 +365,28 @@ fn templates_preserve_like_escaping_and_raw_patterns_across_cache_hits() {
             let first = renderer.render_list(&build_first).unwrap();
             let second = renderer.render_list(&build_second).unwrap();
             assert_eq!(first.sql, second.sql, "{dialect:?} {op_name}");
-            assert!(first.sql.contains("ESCAPE '!'"), "{dialect:?} {op_name}: {}", first.sql);
+            assert!(
+                first.sql.contains("ESCAPE '!'"),
+                "{dialect:?} {op_name}: {}",
+                first.sql
+            );
             assert_eq!(first.binds[0], ScalarValue::Text(expected_first.to_owned()));
-            assert_eq!(second.binds[0], ScalarValue::Text(expected_second.to_owned()));
+            assert_eq!(
+                second.binds[0],
+                ScalarValue::Text(expected_second.to_owned())
+            );
         }
 
         // NotLike keeps raw user wildcards without ESCAPE on both cold render and cache hit.
         let nk_first = renderer
-            .render_list(&user_plan(|b| b.not_like(UserFields::NAME, "%err_1%".to_owned())))
+            .render_list(&user_plan(|b| {
+                b.not_like(UserFields::NAME, "%err_1%".to_owned())
+            }))
             .unwrap();
         let nk_second = renderer
-            .render_list(&user_plan(|b| b.not_like(UserFields::NAME, "%warn!2%".to_owned())))
+            .render_list(&user_plan(|b| {
+                b.not_like(UserFields::NAME, "%warn!2%".to_owned())
+            }))
             .unwrap();
         assert_eq!(nk_first.sql, nk_second.sql);
         assert!(!nk_first.sql.contains("ESCAPE '!'"), "{}", nk_first.sql);
@@ -292,12 +396,18 @@ fn templates_preserve_like_escaping_and_raw_patterns_across_cache_hits() {
         // OrLike keeps every raw user pattern without ESCAPE on both cold render and cache hit.
         let ol_first = renderer
             .render_list(&user_plan(|b| {
-                b.or_like(UserFields::NAME, ["%alpha%".to_owned(), "beta_1".to_owned()])
+                b.or_like(
+                    UserFields::NAME,
+                    ["%alpha%".to_owned(), "beta_1".to_owned()],
+                )
             }))
             .unwrap();
         let ol_second = renderer
             .render_list(&user_plan(|b| {
-                b.or_like(UserFields::NAME, ["%gamma%".to_owned(), "delta!2".to_owned()])
+                b.or_like(
+                    UserFields::NAME,
+                    ["%gamma%".to_owned(), "delta!2".to_owned()],
+                )
             }))
             .unwrap();
         assert_eq!(ol_first.sql, ol_second.sql);
@@ -324,8 +434,12 @@ fn render_sum_works_across_dialects_and_cache_hits() {
         let renderer = Renderer::new(dialect);
         let first_plan = sum_plan(10);
         let second_plan = sum_plan(20);
-        let first = renderer.render_sum(&first_plan, UserFields::ID.id()).unwrap();
-        let second = renderer.render_sum(&second_plan, UserFields::ID.id()).unwrap();
+        let first = renderer
+            .render_sum(&first_plan, UserFields::ID.id())
+            .unwrap();
+        let second = renderer
+            .render_sum(&second_plan, UserFields::ID.id())
+            .unwrap();
         assert_eq!(first.sql, second.sql);
         assert!(
             std::sync::Arc::ptr_eq(&first.sql, &second.sql),
@@ -341,7 +455,11 @@ fn render_sum_works_across_dialects_and_cache_hits() {
             renderer.render_sum(&list_plan, UserFields::ID.id()),
             Err(RenderError::WrongTarget)
         ));
-        assert!(renderer.render_sum(&first_plan, UserFields::NAME.id()).is_err());
+        assert!(
+            renderer
+                .render_sum(&first_plan, UserFields::NAME.id())
+                .is_err()
+        );
     }
 }
 
@@ -374,12 +492,8 @@ fn custom_operator_binds_positional_placeholders_in_template_order() {
         );
 
         // Reversed placeholder order binds values in SQL template order, not argument order.
-        let reversed = CustomOperator::new(
-            "rev_between",
-            "({field} >= {1} AND {field} <= {0})",
-            2,
-        )
-        .unwrap();
+        let reversed =
+            CustomOperator::new("rev_between", "({field} >= {1} AND {field} <= {0})", 2).unwrap();
         plan.row_predicate = PredicateArena::from_condition(Condition {
             field: UserFields::ID.id(),
             operator: Operator::Custom(reversed),

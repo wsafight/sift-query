@@ -86,10 +86,7 @@ fn ignore_case_is_restricted_to_text_operators() {
 
 #[test]
 fn custom_control_names_are_instance_scoped() {
-    let names = ParamNames {
-        page: "p".to_owned(),
-        ..ParamNames::default()
-    };
+    let names = ParamNames::default().with_page("p".to_owned());
     let policy = QueryPolicy::new(names, QueryLimits::default()).unwrap();
     let raw = RawParams::parse("p=2&size=10").unwrap();
     let query = ParamParser::new(&policy)

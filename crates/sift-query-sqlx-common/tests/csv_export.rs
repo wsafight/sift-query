@@ -71,16 +71,31 @@ async fn records_join_cells_with_commas() {
 #[test]
 fn csv_descriptor_rejects_unsafe_or_invalid_filenames() {
     assert!(CsvExportDescriptor::new("").is_err());
-    assert!(CsvExportDescriptor::new("orders").is_err(), "missing .csv suffix");
+    assert!(
+        CsvExportDescriptor::new("orders").is_err(),
+        "missing .csv suffix"
+    );
     assert!(CsvExportDescriptor::new("orders.txt").is_err());
-    assert!(CsvExportDescriptor::new("orders.CSV").is_ok(), "case-insensitive suffix");
-    assert!(CsvExportDescriptor::new("a/b.csv").is_err(), "path separator");
+    assert!(
+        CsvExportDescriptor::new("orders.CSV").is_ok(),
+        "case-insensitive suffix"
+    );
+    assert!(
+        CsvExportDescriptor::new("a/b.csv").is_err(),
+        "path separator"
+    );
     assert!(CsvExportDescriptor::new("a\\b.csv").is_err(), "backslash");
     assert!(CsvExportDescriptor::new("a\rb.csv").is_err());
     assert!(CsvExportDescriptor::new("a\nb.csv").is_err());
     assert!(CsvExportDescriptor::new("a\"b.csv").is_err());
-    assert!(CsvExportDescriptor::new("a\u{7f}b.csv").is_err(), "DEL control char");
-    assert!(CsvExportDescriptor::new("a\u{1f}b.csv").is_err(), "C0 control char");
+    assert!(
+        CsvExportDescriptor::new("a\u{7f}b.csv").is_err(),
+        "DEL control char"
+    );
+    assert!(
+        CsvExportDescriptor::new("a\u{1f}b.csv").is_err(),
+        "C0 control char"
+    );
     // Exactly 128 bytes is accepted, 129 is not.
     let exact = format!("{}.csv", "x".repeat(124));
     assert_eq!(exact.len(), 128);
@@ -158,7 +173,10 @@ async fn write_rows_with_empty_columns_and_empty_rows_is_a_noop() {
 
 #[tokio::test]
 async fn write_rows_emits_empty_cells_for_missing_fields() {
-    let columns = [CsvColumn::new("id", "ID"), CsvColumn::new("absent", "Absent")];
+    let columns = [
+        CsvColumn::new("id", "ID"),
+        CsvColumn::new("absent", "Absent"),
+    ];
     let rows = vec![row(&[("id", RowValue::I64(7))])];
     let mut out = Vec::new();
     write_rows(&mut out, &rows, &columns).await.unwrap();
@@ -167,7 +185,11 @@ async fn write_rows_emits_empty_cells_for_missing_fields() {
 
 #[tokio::test]
 async fn write_rows_encodes_nulls_and_scalars_as_external_text() {
-    let columns = [CsvColumn::new("n", "n"), CsvColumn::new("b", "b"), CsvColumn::new("f", "f")];
+    let columns = [
+        CsvColumn::new("n", "n"),
+        CsvColumn::new("b", "b"),
+        CsvColumn::new("f", "f"),
+    ];
     let rows = vec![row(&[
         ("n", RowValue::Null),
         ("b", RowValue::Bool(true)),
@@ -250,9 +272,7 @@ async fn write_row_batch_preserves_completed_rows_when_a_later_row_fails() {
 #[tokio::test]
 async fn write_row_batch_counts_all_rows_on_success() {
     let columns = [CsvColumn::new("id", "id")];
-    let rows: Vec<RowMap> = (0..5)
-        .map(|id| row(&[("id", RowValue::I64(id))]))
-        .collect();
+    let rows: Vec<RowMap> = (0..5).map(|id| row(&[("id", RowValue::I64(id))])).collect();
     let mut out = Vec::new();
     let count = write_row_batch(&mut out, &rows, &columns).await.unwrap();
     assert_eq!(count, 5);

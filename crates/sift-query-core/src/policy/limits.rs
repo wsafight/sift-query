@@ -2,6 +2,7 @@ use crate::ConfigError;
 
 /// Runtime query limits. Entity limits can only make paging values stricter.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct QueryLimits {
     pub max_raw_query_bytes: usize,
     pub max_raw_items: usize,
@@ -52,6 +53,173 @@ impl Default for QueryLimits {
             max_offset: 20_000,
             timeout_ms: 5_000,
         }
+    }
+}
+
+impl QueryLimits {
+    /// Builder-style setters keep the struct `#[non_exhaustive]` constructible:
+    /// chain them on `Self::default()` instead of using struct literal syntax,
+    /// which is unavailable outside the defining crate.
+    #[must_use]
+    pub fn with_max_raw_query_bytes(self, max_raw_query_bytes: usize) -> Self {
+        Self {
+            max_raw_query_bytes,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_raw_items(self, max_raw_items: usize) -> Self {
+        Self {
+            max_raw_items,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_key_bytes(self, max_key_bytes: usize) -> Self {
+        Self {
+            max_key_bytes,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_value_bytes(self, max_value_bytes: usize) -> Self {
+        Self {
+            max_value_bytes,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_decoded_bytes(self, max_decoded_bytes: usize) -> Self {
+        Self {
+            max_decoded_bytes,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_conditions(self, max_conditions: usize) -> Self {
+        Self {
+            max_conditions,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_values_per_condition(self, max_values_per_condition: usize) -> Self {
+        Self {
+            max_values_per_condition,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_logical_values(self, max_logical_values: usize) -> Self {
+        Self {
+            max_logical_values,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_bind_slots(self, max_bind_slots: usize) -> Self {
+        Self {
+            max_bind_slots,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_sort_fields(self, max_sort_fields: usize) -> Self {
+        Self {
+            max_sort_fields,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_group_expr_bytes(self, max_group_expr_bytes: usize) -> Self {
+        Self {
+            max_group_expr_bytes,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_group_depth(self, max_group_depth: usize) -> Self {
+        Self {
+            max_group_depth,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_group_nodes(self, max_group_nodes: usize) -> Self {
+        Self {
+            max_group_nodes,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_cursor_bytes(self, max_cursor_bytes: usize) -> Self {
+        Self {
+            max_cursor_bytes,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_filter_steps(self, max_filter_steps: usize) -> Self {
+        Self {
+            max_filter_steps,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_filter_items(self, max_filter_items: usize) -> Self {
+        Self {
+            max_filter_items,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_filter_bytes(self, max_filter_bytes: usize) -> Self {
+        Self {
+            max_filter_bytes,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_filter_micros(self, max_filter_micros: u64) -> Self {
+        Self {
+            max_filter_micros,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_page_size(self, max_page_size: u32) -> Self {
+        Self {
+            max_page_size,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_offset(self, max_offset: u64) -> Self {
+        Self { max_offset, ..self }
+    }
+
+    #[must_use]
+    pub fn with_timeout_ms(self, timeout_ms: u64) -> Self {
+        Self { timeout_ms, ..self }
     }
 }
 

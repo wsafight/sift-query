@@ -390,7 +390,6 @@ fn operator_tokens(name: &str, span: proc_macro2::Span) -> syn::Result<TokenStre
     Ok(quote!(::sift_query::__private::Operator::#variant))
 }
 
-
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

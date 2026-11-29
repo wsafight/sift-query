@@ -15,20 +15,24 @@ fn custom_operators_parse() {
 
 #[test]
 fn custom_operators_reject_duplicates() {
-    assert!(parse(quote!(
-        #[search_field(custom_operators = ["a", "a"])]
-        user_name: String
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(custom_operators = ["a", "a"])]
+            user_name: String
+        ))
+        .is_err()
+    );
 }
 
 #[test]
 fn custom_operators_reject_invalid_names() {
-    assert!(parse(quote!(
-        #[search_field(custom_operators = ["bad name"])]
-        user_name: String
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(custom_operators = ["bad name"])]
+            user_name: String
+        ))
+        .is_err()
+    );
 }
 
 #[test]
@@ -53,7 +57,15 @@ fn custom_operators_accept_exactly_64_bytes() {
 
 #[test]
 fn string_operators_require_string_type() {
-    for op in ["StartWith", "EndWith", "Contain", "OrLike", "NotLike", "Empty", "NotEmpty"] {
+    for op in [
+        "StartWith",
+        "EndWith",
+        "Contain",
+        "OrLike",
+        "NotLike",
+        "Empty",
+        "NotEmpty",
+    ] {
         let ident = syn::Ident::new(op, proc_macro2::Span::call_site());
         let tokens = quote!(
             #[search_field(operators = [#ident])]
@@ -65,11 +77,13 @@ fn string_operators_require_string_type() {
 
 #[test]
 fn in_list_rejected_for_bytes_and_json() {
-    assert!(parse(quote!(
-        #[search_field(operators = [Eq, InList])]
-        blob: Vec<u8>
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(operators = [Eq, InList])]
+            blob: Vec<u8>
+        ))
+        .is_err()
+    );
     assert!(parse(quote!(
         #[search_field(operators = [Eq, InList], filterable = true, custom_operators = ["jsonop"])]
         meta: Value
@@ -86,41 +100,49 @@ fn json_value_must_not_be_plainly_filterable() {
     ));
     assert!(!config.filterable);
     // A custom operator also satisfies the JSON escape hatch.
-    assert!(parse(quote!(
-        #[search_field(custom_operators = ["jsonop"])]
-        meta: Value
-    ))
-    .is_ok());
+    assert!(
+        parse(quote!(
+            #[search_field(custom_operators = ["jsonop"])]
+            meta: Value
+        ))
+        .is_ok()
+    );
 }
 
 #[test]
 fn filter_only_type_with_conflicting_explicit_kind_is_rejected() {
     // The FilterOnly<T> type auto-selects the FilterOnly kind; overriding
     // it back to Scalar mismatches the type and must fail.
-    assert!(parse(quote!(
-        #[search_field(kind = Scalar)]
-        #[sqlx(skip)]
-        computed: FilterOnly<i64>
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(kind = Scalar)]
+            #[sqlx(skip)]
+            computed: FilterOnly<i64>
+        ))
+        .is_err()
+    );
 }
 
 #[test]
 fn filter_only_kind_requires_filter_only_type() {
-    assert!(parse(quote!(
-        #[search_field(kind = FilterOnly)]
-        computed: i64
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(kind = FilterOnly)]
+            computed: i64
+        ))
+        .is_err()
+    );
 }
 
 #[test]
 fn filter_only_field_requires_sqlx_skip_or_default() {
-    assert!(parse(quote!(
-        #[search_field(kind = FilterOnly)]
-        computed: FilterOnly<i64>
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(kind = FilterOnly)]
+            computed: FilterOnly<i64>
+        ))
+        .is_err()
+    );
     let config = parse_ok(quote!(
         #[search_field(kind = FilterOnly)]
         #[sqlx(skip)]
@@ -142,26 +164,32 @@ fn filter_only_type_is_detected_without_explicit_kind() {
 
 #[test]
 fn filter_only_cannot_be_selectable() {
-    assert!(parse(quote!(
-        #[search_field(kind = FilterOnly, selectable = true)]
-        #[sqlx(skip)]
-        computed: FilterOnly<i64>
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(kind = FilterOnly, selectable = true)]
+            #[sqlx(skip)]
+            computed: FilterOnly<i64>
+        ))
+        .is_err()
+    );
 }
 
 #[test]
 fn cursor_non_null_requires_sortable_selectable_result_field() {
-    assert!(parse(quote!(
-        #[search_field(cursor_non_null)]
-        name: String
-    ))
-    .is_err());
-    assert!(parse(quote!(
-        #[search_field(cursor_non_null, sortable, selectable = false)]
-        name: String
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(cursor_non_null)]
+            name: String
+        ))
+        .is_err()
+    );
+    assert!(
+        parse(quote!(
+            #[search_field(cursor_non_null, sortable, selectable = false)]
+            name: String
+        ))
+        .is_err()
+    );
 }
 
 #[test]
@@ -191,27 +219,31 @@ fn computed_ordering_requires_all_three_options() {
 
 #[test]
 fn computed_ordering_rejected_on_non_sortable_or_non_filter_only() {
-    assert!(parse(quote!(
-        #[search_field(
-            kind = FilterOnly,
-            sort_from = "name",
-            sort_operator = "Eq",
-            sort_template = "{field} {0}"
-        )]
-        #[sqlx(skip)]
-        computed: FilterOnly<i64>
-    ))
-    .is_err());
-    assert!(parse(quote!(
-        #[search_field(
-            sortable,
-            sort_from = "name",
-            sort_operator = "Eq",
-            sort_template = "{field} {0}"
-        )]
-        computed: i64
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(
+                kind = FilterOnly,
+                sort_from = "name",
+                sort_operator = "Eq",
+                sort_template = "{field} {0}"
+            )]
+            #[sqlx(skip)]
+            computed: FilterOnly<i64>
+        ))
+        .is_err()
+    );
+    assert!(
+        parse(quote!(
+            #[search_field(
+                sortable,
+                sort_from = "name",
+                sort_operator = "Eq",
+                sort_template = "{field} {0}"
+            )]
+            computed: i64
+        ))
+        .is_err()
+    );
 }
 
 #[test]
@@ -266,16 +298,20 @@ fn sort_template_rejects_forbidden_sql() {
 
 #[test]
 fn invalid_public_name_is_rejected() {
-    assert!(parse(quote!(
-        #[search_field(name = "2bad")]
-        name: String
-    ))
-    .is_err());
-    assert!(parse(quote!(
-        #[search_field(name = "has space")]
-        name: String
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(name = "2bad")]
+            name: String
+        ))
+        .is_err()
+    );
+    assert!(
+        parse(quote!(
+            #[search_field(name = "has space")]
+            name: String
+        ))
+        .is_err()
+    );
 }
 
 #[test]
@@ -290,16 +326,20 @@ fn public_name_over_64_bytes_is_rejected() {
 
 #[test]
 fn column_rejects_forbidden_sql_tokens() {
-    assert!(parse(quote!(
-        #[search_field(column = "name; DROP")]
-        name: String
-    ))
-    .is_err());
-    assert!(parse(quote!(
-        #[search_field(column = "name -- x")]
-        name: String
-    ))
-    .is_err());
+    assert!(
+        parse(quote!(
+            #[search_field(column = "name; DROP")]
+            name: String
+        ))
+        .is_err()
+    );
+    assert!(
+        parse(quote!(
+            #[search_field(column = "name -- x")]
+            name: String
+        ))
+        .is_err()
+    );
 }
 
 #[test]

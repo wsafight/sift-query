@@ -7,12 +7,12 @@
 #[path = "renderer_coverage/support.rs"]
 mod support;
 
-use support::*;
 use sift_query_core::{
     BucketRequest, FieldAccessPolicy, FilterExpr, NumericBucketRequest, QueryBuilder,
     TimeBucketRequest, TimeBucketUnit,
 };
 use sift_query_sqlx::RenderError;
+use support::*;
 
 fn count_plan<E: SearchEntity>(query: &str) -> QueryPlan<E> {
     plan::<E>(query, QueryTarget::Count)
@@ -25,8 +25,7 @@ fn count_plan<E: SearchEntity>(query: &str) -> QueryPlan<E> {
 #[test]
 fn numeric_buckets_bind_every_label_and_boundary() {
     let age = FieldRef::<User, i32, ScalarKind>::new(FieldId(2));
-    let request =
-        BucketRequest::Numeric(NumericBucketRequest::new(age, [10_i32, 20_i32]).unwrap());
+    let request = BucketRequest::Numeric(NumericBucketRequest::new(age, [10_i32, 20_i32]).unwrap());
     let rendered = PgRenderer
         .render_bucket(&count_plan::<User>(""), &request)
         .unwrap();
@@ -135,9 +134,8 @@ fn bucket_rendering_rejects_fields_the_scope_cannot_access() {
 #[test]
 fn time_buckets_reject_non_time_fields_without_a_database() {
     let name = FieldRef::<User, String, ScalarKind>::new(FieldId(1));
-    let request = BucketRequest::Time(
-        TimeBucketRequest::new(name, TimeBucketUnit::Day, "UTC").unwrap(),
-    );
+    let request =
+        BucketRequest::Time(TimeBucketRequest::new(name, TimeBucketUnit::Day, "UTC").unwrap());
     assert_eq!(
         PgRenderer
             .render_bucket(&count_plan::<User>(""), &request)
@@ -179,14 +177,16 @@ fn time_buckets_interpolate_only_the_validated_unit_and_timezone() {
             .render_bucket(&count_plan::<Typed>(""), &request)
             .unwrap();
         assert!(
-            rendered
-                .sql
-                .contains(&format!("date_trunc('{sql_name}', t.col AT TIME ZONE 'UTC')")),
+            rendered.sql.contains(&format!(
+                "date_trunc('{sql_name}', t.col AT TIME ZONE 'UTC')"
+            )),
             "{}",
             rendered.sql
         );
         assert!(
-            rendered.sql.contains("GROUP BY sq_bucket ORDER BY sq_bucket ASC"),
+            rendered
+                .sql
+                .contains("GROUP BY sq_bucket ORDER BY sq_bucket ASC"),
             "{}",
             rendered.sql
         );
@@ -206,7 +206,12 @@ fn time_buckets_interpolate_only_the_validated_unit_and_timezone() {
 #[test]
 fn non_distinct_facet_binds_only_filters_and_the_limit() {
     let rendered = PgRenderer
-        .render_facet(&count_plan::<User>("name=Al&name-op=sw"), FieldId(1), 25, true)
+        .render_facet(
+            &count_plan::<User>("name=Al&name-op=sw"),
+            FieldId(1),
+            25,
+            true,
+        )
         .unwrap();
     // include_null = true: no IS NOT NULL clause is appended.
     assert!(!rendered.sql.contains("IS NOT NULL"), "{}", rendered.sql);
@@ -217,10 +222,7 @@ fn non_distinct_facet_binds_only_filters_and_the_limit() {
         "{}",
         rendered.sql
     );
-    assert_eq!(
-        rendered.binds[1],
-        PgBindValue::Scalar(ScalarValue::I64(25))
-    );
+    assert_eq!(rendered.binds[1], PgBindValue::Scalar(ScalarValue::I64(25)));
 }
 
 #[test]
@@ -239,14 +241,16 @@ fn facets_over_distinct_entities_wrap_a_distinct_subquery() {
     assert!(!rendered.sql.contains("AS \"id\""), "{}", rendered.sql);
     // include_null = false appends the null exclusion inside the subquery.
     assert!(
-        rendered.sql.contains("WHERE u.deleted = false AND u.name IS NOT NULL"),
+        rendered
+            .sql
+            .contains("WHERE u.deleted = false AND u.name IS NOT NULL"),
         "{}",
         rendered.sql
     );
     assert!(
-        rendered
-            .sql
-            .contains(") sq_facet_source GROUP BY sq_facet ORDER BY count(*) DESC, sq_facet ASC LIMIT $1"),
+        rendered.sql.contains(
+            ") sq_facet_source GROUP BY sq_facet ORDER BY count(*) DESC, sq_facet ASC LIMIT $1"
+        ),
         "{}",
         rendered.sql
     );
@@ -320,7 +324,11 @@ fn facet_self_filter_exclusion_keeps_other_user_filters() {
     assert!(!rendered.sql.contains("u.name LIKE"), "{}", rendered.sql);
     assert!(rendered.sql.contains("u.age >= $1"), "{}", rendered.sql);
     // The null exclusion for the faceted field still applies.
-    assert!(rendered.sql.contains("u.name IS NOT NULL"), "{}", rendered.sql);
+    assert!(
+        rendered.sql.contains("u.name IS NOT NULL"),
+        "{}",
+        rendered.sql
+    );
     assert_eq!(
         rendered.binds,
         vec![
@@ -374,11 +382,17 @@ fn facet_and_bucket_sql_differ_across_limit_and_unit_choices() {
     assert_eq!(small.shape_id, large.shape_id);
 
     let name = FieldRef::<User, String, ScalarKind>::new(FieldId(1));
-    let hour = BucketRequest::Time(TimeBucketRequest::new(name, TimeBucketUnit::Hour, "UTC").unwrap());
-    let day = BucketRequest::Time(TimeBucketRequest::new(name, TimeBucketUnit::Day, "UTC").unwrap());
+    let hour =
+        BucketRequest::Time(TimeBucketRequest::new(name, TimeBucketUnit::Hour, "UTC").unwrap());
+    let day =
+        BucketRequest::Time(TimeBucketRequest::new(name, TimeBucketUnit::Day, "UTC").unwrap());
     // Both fail on a text field, but the error proves the shape resolution ran.
     for request in [hour, day] {
-        assert!(PgRenderer.render_bucket(&count_plan::<User>(""), &request).is_err());
+        assert!(
+            PgRenderer
+                .render_bucket(&count_plan::<User>(""), &request)
+                .is_err()
+        );
     }
 }
 
@@ -394,11 +408,22 @@ fn builder_queries_render_facets_identically_to_parsed_ones() {
         .filter(filter)
         .build()
         .unwrap();
-    let built =
-        QueryPlan::new(&built_query, &ServerScope::unrestricted(), QueryTarget::Count).unwrap();
-    let from_builder = PgRenderer.render_facet(&built, FieldId(1), 9, true).unwrap();
+    let built = QueryPlan::new(
+        &built_query,
+        &ServerScope::unrestricted(),
+        QueryTarget::Count,
+    )
+    .unwrap();
+    let from_builder = PgRenderer
+        .render_facet(&built, FieldId(1), 9, true)
+        .unwrap();
     let from_params = PgRenderer
-        .render_facet(&count_plan::<User>("name=Al&name-op=sw"), FieldId(1), 9, true)
+        .render_facet(
+            &count_plan::<User>("name=Al&name-op=sw"),
+            FieldId(1),
+            9,
+            true,
+        )
         .unwrap();
     assert_eq!(from_builder.sql, from_params.sql);
     assert_eq!(from_builder.shape_id, from_params.shape_id);

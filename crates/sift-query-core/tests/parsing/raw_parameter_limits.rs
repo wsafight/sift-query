@@ -62,10 +62,7 @@ fn field_names_cannot_collide_with_control_parameters() {
     // `RichEntity` has no field named after a control parameter, so the
     // conflict check must be exercised through a custom policy whose control
     // name matches an entity field.
-    let names = ParamNames {
-        page: "name".to_owned(),
-        ..ParamNames::default()
-    };
+    let names = ParamNames::default().with_page("name".to_owned());
     let policy = QueryPolicy::new(names, QueryLimits::default()).unwrap();
     assert_eq!(
         rich_with(&policy, "").unwrap_err(),

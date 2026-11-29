@@ -21,9 +21,18 @@ fn text(value: &str) -> RowValue {
 #[test]
 fn ndjson_descriptor_validates_filenames() {
     assert!(NdjsonExportDescriptor::new("").is_err());
-    assert!(NdjsonExportDescriptor::new("events").is_err(), "missing extension");
-    assert!(NdjsonExportDescriptor::new("events.csv").is_err(), "wrong extension");
-    assert!(NdjsonExportDescriptor::new("events.NDJSON").is_ok(), "case-insensitive");
+    assert!(
+        NdjsonExportDescriptor::new("events").is_err(),
+        "missing extension"
+    );
+    assert!(
+        NdjsonExportDescriptor::new("events.csv").is_err(),
+        "wrong extension"
+    );
+    assert!(
+        NdjsonExportDescriptor::new("events.NDJSON").is_ok(),
+        "case-insensitive"
+    );
     assert!(NdjsonExportDescriptor::new("events.JSONL").is_ok());
     assert!(NdjsonExportDescriptor::new("a/b.ndjson").is_err());
     assert!(NdjsonExportDescriptor::new("a\\b.ndjson").is_err());
@@ -116,11 +125,10 @@ async fn keys_are_escaped_too() {
 
 #[tokio::test]
 async fn write_ndjson_page_enforces_max_rows() {
-    let policy = NdjsonExportPolicy {
-        max_rows: 1,
-        timeout: Duration::from_secs(5),
-        batch_size: 10,
-    };
+    let policy = NdjsonExportPolicy::default()
+        .with_max_rows(1)
+        .with_timeout(Duration::from_secs(5))
+        .with_batch_size(10);
     let page = Page {
         data: vec![
             row(&[("id", RowValue::I64(1))]),
@@ -141,11 +149,10 @@ async fn write_ndjson_page_enforces_max_rows() {
 
 #[tokio::test]
 async fn write_ndjson_page_streams_a_valid_page() {
-    let policy = NdjsonExportPolicy {
-        max_rows: 10,
-        timeout: Duration::from_secs(5),
-        batch_size: 10,
-    };
+    let policy = NdjsonExportPolicy::default()
+        .with_max_rows(10)
+        .with_timeout(Duration::from_secs(5))
+        .with_batch_size(10);
     let page = Page {
         data: vec![row(&[("id", RowValue::I64(1))])],
         total_count: 1,
@@ -153,18 +160,19 @@ async fn write_ndjson_page_streams_a_valid_page() {
         next_cursor: None,
     };
     let mut out = Vec::new();
-    let count = write_ndjson_page(policy, None, &mut out, &page).await.unwrap();
+    let count = write_ndjson_page(policy, None, &mut out, &page)
+        .await
+        .unwrap();
     assert_eq!(count, 1);
     assert_eq!(String::from_utf8(out).unwrap(), "{\"id\":1}\n");
 }
 
 #[tokio::test]
 async fn write_ndjson_page_validates_the_policy_first() {
-    let bad = NdjsonExportPolicy {
-        max_rows: 0,
-        timeout: Duration::from_secs(5),
-        batch_size: 10,
-    };
+    let bad = NdjsonExportPolicy::default()
+        .with_max_rows(0)
+        .with_timeout(Duration::from_secs(5))
+        .with_batch_size(10);
     let page = Page {
         data: vec![],
         total_count: 0,
@@ -180,11 +188,10 @@ async fn write_ndjson_page_validates_the_policy_first() {
 
 #[tokio::test]
 async fn write_ndjson_page_honours_the_export_limiter() {
-    let policy = NdjsonExportPolicy {
-        max_rows: 10,
-        timeout: Duration::from_millis(30),
-        batch_size: 10,
-    };
+    let policy = NdjsonExportPolicy::default()
+        .with_max_rows(10)
+        .with_timeout(Duration::from_millis(30))
+        .with_batch_size(10);
     let limiter = ExportLimiter::new(1).unwrap();
     let permit = limiter.acquire().await.unwrap();
     let page = Page {

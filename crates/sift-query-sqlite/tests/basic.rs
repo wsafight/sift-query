@@ -296,11 +296,7 @@ async fn sqlite_scan_rejects_client_paging_and_enforces_row_budget() {
         .scan_map::<User>(
             &raw,
             &ServerScope::unrestricted(),
-            ScanPolicy {
-                max_rows: 2,
-                batch_size: 1,
-                ..ScanPolicy::default()
-            },
+            ScanPolicy::default().with_max_rows(2).with_batch_size(1),
         )
         .unwrap()
         .await
@@ -370,11 +366,11 @@ async fn sqlite_csv_export_is_streamed_and_escaped() {
     let search = SqliteSiftQuery::new(pool);
     let raw = RawParams::parse("").unwrap();
     let mut output = Vec::new();
-    let rows = CsvExporter::new(CsvExportPolicy {
-        max_rows: 10,
-        batch_size: 1,
-        ..CsvExportPolicy::default()
-    })
+    let rows = CsvExporter::new(
+        CsvExportPolicy::default()
+            .with_max_rows(10)
+            .with_batch_size(1),
+    )
     .with_columns([CsvColumn::new("id", "ID"), CsvColumn::new("name", "Name")])
     .export::<User, _>(&search, &raw, &ServerScope::unrestricted(), &mut output)
     .await
@@ -503,10 +499,7 @@ async fn sqlite_observer_reports_success_and_parameter_failure() {
             .await
             .is_err()
     );
-    let policy = ScanPolicy {
-        max_rows: 1,
-        ..ScanPolicy::default()
-    };
+    let policy = ScanPolicy::default().with_max_rows(1);
     assert!(
         search
             .scan_map::<User>(
@@ -560,7 +553,10 @@ async fn sqlite_cursor_pagination_and_size_zero_match_postgres_contract() {
         .unwrap();
     assert_eq!(first.data.len(), 2);
     assert!(first.has_more);
-    assert_eq!(first.data[0]["status"], RowValue::Text("enabled".to_owned()));
+    assert_eq!(
+        first.data[0]["status"],
+        RowValue::Text("enabled".to_owned())
+    );
     let next = first.next_cursor.expect("first page cursor");
     let second = search
         .search_map_cursor::<CodecUser>(

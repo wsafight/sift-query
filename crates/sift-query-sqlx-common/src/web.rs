@@ -248,14 +248,18 @@ pub fn param_diagnostic(error: &ParamError) -> ParamDiagnostic {
         ParamError::UnknownField(field) => ("unknown_field", Some(field.clone())),
         ParamError::DuplicateParameter(_) => ("duplicate_parameter", None),
         ParamError::ConflictingParameters(_) => ("conflicting_parameters", None),
-        ParamError::NonContiguousIndex { field, .. } => ("non_contiguous_index", Some(field.clone())),
+        ParamError::NonContiguousIndex { field, .. } => {
+            ("non_contiguous_index", Some(field.clone()))
+        }
         ParamError::WrongArity { field, .. } => ("wrong_arity", Some(field.clone())),
         ParamError::InvalidValue { field, .. } => ("invalid_value", Some(field.clone())),
         ParamError::NotFilterable(field) => ("not_filterable", Some(field.clone())),
         ParamError::NotSortable(field) => ("not_sortable", Some(field.clone())),
         ParamError::NotSelectable(field) => ("not_selectable", Some(field.clone())),
         ParamError::FieldAccessDenied(field) => ("field_access_denied", Some(field.clone())),
-        ParamError::OperatorNotAllowed { field, .. } => ("operator_not_allowed", Some(field.clone())),
+        ParamError::OperatorNotAllowed { field, .. } => {
+            ("operator_not_allowed", Some(field.clone()))
+        }
         ParamError::IgnoreCaseNotAllowed(field) => ("ignore_case_not_allowed", Some(field.clone())),
         ParamError::ProjectionNotAllowed => ("projection_not_allowed", None),
         ParamError::EmptyProjection => ("empty_projection", None),
@@ -543,10 +547,7 @@ mod tests {
     #[tokio::test]
     async fn chunked_bodies_are_bounded_and_pending_readers_expire() {
         let config = SearchParamConfig {
-            limits: QueryLimits {
-                max_raw_query_bytes: 3,
-                ..Default::default()
-            },
+            limits: QueryLimits::default().with_max_raw_query_bytes(3),
             body_timeout: Duration::from_millis(5),
         };
         let chunks =

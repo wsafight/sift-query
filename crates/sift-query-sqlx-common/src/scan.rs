@@ -16,6 +16,7 @@ pub type ScanFuture<T> =
 
 /// Server-owned single-statement scan budget shared by all sqlx backends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ScanPolicy {
     pub max_rows: u32,
     pub batch_size: u32,
@@ -29,6 +30,26 @@ impl Default for ScanPolicy {
             batch_size: 256,
             timeout: Duration::from_secs(60),
         }
+    }
+}
+
+impl ScanPolicy {
+    /// Builder-style setters keep the struct `#[non_exhaustive]` constructible:
+    /// chain them on `Self::default()` instead of using struct literal syntax,
+    /// which is unavailable outside the defining crate.
+    #[must_use]
+    pub fn with_max_rows(self, max_rows: u32) -> Self {
+        Self { max_rows, ..self }
+    }
+
+    #[must_use]
+    pub fn with_batch_size(self, batch_size: u32) -> Self {
+        Self { batch_size, ..self }
+    }
+
+    #[must_use]
+    pub fn with_timeout(self, timeout: Duration) -> Self {
+        Self { timeout, ..self }
     }
 }
 

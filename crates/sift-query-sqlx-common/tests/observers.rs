@@ -39,7 +39,12 @@ async fn successful_observations_report_rows_and_success() {
     let records = Records::default();
     let observers = observers_with(&records);
     let rows = observers
-        .observe("entity", "list", async { Ok::<_, SearchError>(vec![1, 2, 3]) }, Vec::len)
+        .observe(
+            "entity",
+            "list",
+            async { Ok::<_, SearchError>(vec![1, 2, 3]) },
+            Vec::len,
+        )
         .await
         .unwrap();
     assert_eq!(rows, vec![1, 2, 3]);
@@ -56,7 +61,13 @@ async fn error_variants_map_to_stable_outcome_classes() {
     let cases: Vec<(SearchError, &'static str)> = vec![
         (SearchError::Bind("x".to_owned()), "parameter"),
         (SearchError::Timeout(TimeoutStage::Scan), "timeout"),
-        (SearchError::Decode { column: "c".to_owned(), reason: "r".to_owned() }, "decode"),
+        (
+            SearchError::Decode {
+                column: "c".to_owned(),
+                reason: "r".to_owned(),
+            },
+            "decode",
+        ),
         (SearchError::ScanLimitExceeded { max_rows: 1 }, "budget"),
         (SearchError::ScanQueueFull, "budget"),
     ];
@@ -64,7 +75,12 @@ async fn error_variants_map_to_stable_outcome_classes() {
         let records = Records::default();
         let observers = observers_with(&records);
         let result = observers
-            .observe("entity", "scan", async move { Err::<Vec<u8>, _>(error) }, Vec::len)
+            .observe(
+                "entity",
+                "scan",
+                async move { Err::<Vec<u8>, _>(error) },
+                Vec::len,
+            )
             .await;
         assert!(result.is_err());
         let observed = take(&records);
@@ -77,23 +93,31 @@ async fn error_variants_map_to_stable_outcome_classes() {
 #[tokio::test]
 async fn slow_thresholds_marks_observations_slow() {
     let records = Records::default();
-    let observers = observers_with(&records)
-        .with_slow_query_threshold(Duration::from_millis(0));
+    let observers = observers_with(&records).with_slow_query_threshold(Duration::from_millis(0));
     observers
-        .observe("entity", "list", async {
-            tokio::task::yield_now().await;
-            Ok::<_, SearchError>(Vec::<u8>::new())
-        }, Vec::len)
+        .observe(
+            "entity",
+            "list",
+            async {
+                tokio::task::yield_now().await;
+                Ok::<_, SearchError>(Vec::<u8>::new())
+            },
+            Vec::len,
+        )
         .await
         .unwrap();
     let observed = take(&records);
     assert!(observed[0].3, "zero threshold means everything is slow");
 
     let records = Records::default();
-    let observers = observers_with(&records)
-        .with_slow_query_threshold(Duration::from_secs(3600));
+    let observers = observers_with(&records).with_slow_query_threshold(Duration::from_secs(3600));
     observers
-        .observe("entity", "list", async { Ok::<_, SearchError>(Vec::<u8>::new()) }, Vec::len)
+        .observe(
+            "entity",
+            "list",
+            async { Ok::<_, SearchError>(Vec::<u8>::new()) },
+            Vec::len,
+        )
         .await
         .unwrap();
     assert!(!take(&records)[0].3, "one hour threshold never trips");
@@ -115,16 +139,29 @@ async fn entity_specific_thresholds_apply_per_entity() {
     let observers = observers_with(&records)
         .with_entity_slow_query_threshold::<Watched>(Duration::from_millis(0));
     observers
-        .observe("Watched", "list", async { Ok::<_, SearchError>(Vec::<u8>::new()) }, Vec::len)
+        .observe(
+            "Watched",
+            "list",
+            async { Ok::<_, SearchError>(Vec::<u8>::new()) },
+            Vec::len,
+        )
         .await
         .unwrap();
     observers
-        .observe("Other", "list", async { Ok::<_, SearchError>(Vec::<u8>::new()) }, Vec::len)
+        .observe(
+            "Other",
+            "list",
+            async { Ok::<_, SearchError>(Vec::<u8>::new()) },
+            Vec::len,
+        )
         .await
         .unwrap();
     let observed = take(&records);
     assert_eq!(observed.len(), 2);
-    assert!(observed[0].3, "entity threshold trips for the matching entity");
+    assert!(
+        observed[0].3,
+        "entity threshold trips for the matching entity"
+    );
     assert!(!observed[1].3, "no threshold for other entities");
 }
 
@@ -175,9 +212,8 @@ async fn observe_stream_records_stream_errors() {
 fn observe_stream_reports_build_failures() {
     let records = Records::default();
     let observers = observers_with(&records);
-    let result = observers.observe_stream::<u8>("entity", "scan", || {
-        Err(SearchError::ScanQueueFull)
-    });
+    let result =
+        observers.observe_stream::<u8>("entity", "scan", || Err(SearchError::ScanQueueFull));
     assert!(result.is_err());
     let observed = take(&records);
     assert_eq!(observed.len(), 1);
@@ -195,7 +231,12 @@ impl QueryObserver for Panicking {
 async fn panicking_observers_do_not_poison_the_caller() {
     let observers = Observers::default().with_query_observer(Panicking);
     let result = observers
-        .observe("entity", "list", async { Ok::<_, SearchError>(vec![1]) }, Vec::len)
+        .observe(
+            "entity",
+            "list",
+            async { Ok::<_, SearchError>(vec![1]) },
+            Vec::len,
+        )
         .await;
     assert_eq!(result.unwrap(), vec![1], "observer panics are swallowed");
 }

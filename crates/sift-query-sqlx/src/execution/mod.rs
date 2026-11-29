@@ -34,6 +34,7 @@ pub(crate) mod window;
 pub use sift_query_sqlx_common::{CursorPage, Page, RowMap, SummaryValue};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PgExecutionPolicy {
     pub timeout: Duration,
     pub strategy: ExecutionStrategy,
@@ -51,6 +52,45 @@ impl Default for PgExecutionPolicy {
             count_strategy: CountStrategy::Separate,
             max_parallel_queries: 16,
             shape_cache_capacity: 0,
+        }
+    }
+}
+
+impl PgExecutionPolicy {
+    /// Builder-style setters keep the struct `#[non_exhaustive]` constructible:
+    /// chain them on `Self::default()` instead of using struct literal syntax,
+    /// which is unavailable outside the defining crate.
+    #[must_use]
+    pub fn with_timeout(self, timeout: Duration) -> Self {
+        Self { timeout, ..self }
+    }
+
+    #[must_use]
+    pub fn with_strategy(self, strategy: ExecutionStrategy) -> Self {
+        Self { strategy, ..self }
+    }
+
+    #[must_use]
+    pub fn with_count_strategy(self, count_strategy: CountStrategy) -> Self {
+        Self {
+            count_strategy,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_parallel_queries(self, max_parallel_queries: usize) -> Self {
+        Self {
+            max_parallel_queries,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_shape_cache_capacity(self, shape_cache_capacity: usize) -> Self {
+        Self {
+            shape_cache_capacity,
+            ..self
         }
     }
 }

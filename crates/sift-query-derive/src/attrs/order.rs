@@ -81,10 +81,7 @@ mod tests {
         FieldConfig {
             index,
             ident: syn::Ident::new(&format!("field{index}"), proc_macro2::Span::call_site()),
-            const_ident: syn::Ident::new(
-                &format!("FIELD{index}"),
-                proc_macro2::Span::call_site(),
-            ),
+            const_ident: syn::Ident::new(&format!("FIELD{index}"), proc_macro2::Span::call_site()),
             public_name: format!("field{index}"),
             column: format!("col{index}"),
             result_alias: None,

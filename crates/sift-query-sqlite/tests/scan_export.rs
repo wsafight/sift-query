@@ -82,10 +82,7 @@ async fn scan_exactly_at_budget_succeeds() {
         .scan::<Ledger>(
             &RawParams::parse("").unwrap(),
             &ServerScope::unrestricted(),
-            ScanPolicy {
-                max_rows: 6,
-                ..ScanPolicy::default()
-            },
+            ScanPolicy::default().with_max_rows(6),
         )
         .unwrap()
         .await
@@ -148,17 +145,14 @@ async fn csv_export_respects_filter_and_projection() {
 async fn csv_export_enforces_max_rows_budget() {
     let search = fixture().await;
     let mut output = Vec::new();
-    let Err(error) = CsvExporter::new(CsvExportPolicy {
-        max_rows: 3,
-        ..CsvExportPolicy::default()
-    })
-    .export::<Ledger, _>(
-        &search,
-        &RawParams::parse("").unwrap(),
-        &ServerScope::unrestricted(),
-        &mut output,
-    )
-    .await
+    let Err(error) = CsvExporter::new(CsvExportPolicy::default().with_max_rows(3))
+        .export::<Ledger, _>(
+            &search,
+            &RawParams::parse("").unwrap(),
+            &ServerScope::unrestricted(),
+            &mut output,
+        )
+        .await
     else {
         panic!("export beyond the row budget must fail")
     };
@@ -258,17 +252,14 @@ async fn ndjson_export_emits_null_for_null_columns() {
 async fn ndjson_export_enforces_max_rows_budget() {
     let search = fixture().await;
     let mut output = Vec::new();
-    let Err(error) = NdjsonExporter::new(NdjsonExportPolicy {
-        max_rows: 2,
-        ..NdjsonExportPolicy::default()
-    })
-    .export::<Ledger, _>(
-        &search,
-        &RawParams::parse("").unwrap(),
-        &ServerScope::unrestricted(),
-        &mut output,
-    )
-    .await
+    let Err(error) = NdjsonExporter::new(NdjsonExportPolicy::default().with_max_rows(2))
+        .export::<Ledger, _>(
+            &search,
+            &RawParams::parse("").unwrap(),
+            &ServerScope::unrestricted(),
+            &mut output,
+        )
+        .await
     else {
         panic!("export beyond the row budget must fail")
     };
@@ -328,8 +319,8 @@ async fn search_enriched_records_single_observation_and_shares_timeout() {
         .await
         .unwrap();
 
-    let search = SqliteSiftQuery::new(pool.clone())
-        .with_query_observer(RecordingObserver(Arc::clone(&ops)));
+    let search =
+        SqliteSiftQuery::new(pool.clone()).with_query_observer(RecordingObserver(Arc::clone(&ops)));
     let page = search
         .search_enriched::<Ledger, _>(
             &RawParams::parse("").unwrap(),
@@ -348,9 +339,7 @@ async fn search_enriched_records_single_observation_and_shares_timeout() {
 
     let tight = SqliteSiftQuery::new(pool).with_policy(
         QueryPolicy::default(),
-        SqliteExecutionPolicy {
-            timeout: Duration::from_millis(40),
-        },
+        SqliteExecutionPolicy::default().with_timeout(Duration::from_millis(40)),
     );
     let err = tight
         .search_enriched::<Ledger, _>(
@@ -360,7 +349,10 @@ async fn search_enriched_records_single_observation_and_shares_timeout() {
         )
         .await
         .unwrap_err();
-    assert!(matches!(err, SearchError::Timeout(TimeoutStage::Enrichment)));
+    assert!(matches!(
+        err,
+        SearchError::Timeout(TimeoutStage::Enrichment)
+    ));
 }
 
 #[tokio::test]
@@ -382,12 +374,8 @@ async fn custom_operator_executes_repeated_and_reordered_placeholders_in_sqlite(
     assert_eq!(page.data.len(), 1);
     assert_eq!(page.data[0].id, 3);
 
-    let reversed = CustomOperator::new(
-        "rev_range",
-        "({field} >= {1} AND {field} <= {0})",
-        2,
-    )
-    .unwrap();
+    let reversed =
+        CustomOperator::new("rev_range", "({field} >= {1} AND {field} <= {0})", 2).unwrap();
     let query = QueryBuilder::<Ledger>::new(&policy)
         .custom(LedgerFields::AMOUNT, reversed, [25_i32, 15_i32])
         .build()

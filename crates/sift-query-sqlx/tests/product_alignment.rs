@@ -137,10 +137,7 @@ async fn rpc_codecs_mappings_and_trusted_routing_against_postgres()
         .connect_with(options.options([("search_path", "alignment_archive")]))
         .await?;
     let primary_policy = policy("Asia/Shanghai");
-    let execution = PgExecutionPolicy {
-        shape_cache_capacity: 32,
-        ..Default::default()
-    };
+    let execution = PgExecutionPolicy::default().with_shape_cache_capacity(32);
     let router = PgPoolRouter::default()
         .register_named(
             "primary",

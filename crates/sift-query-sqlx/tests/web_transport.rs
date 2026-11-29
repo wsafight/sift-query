@@ -37,10 +37,7 @@ fn transport_rules_and_query_budgets_are_shared() {
             .unwrap_err();
         assert_eq!((error.0.status, error.0.code), (status, code));
     }
-    let limits = sift_query_sqlx::core::QueryLimits {
-        max_raw_query_bytes: 3,
-        ..limits
-    };
+    let limits = sift_query_sqlx::core::QueryLimits::default().with_max_raw_query_bytes(3);
     assert_eq!(
         SearchParams::parse_request("GET", Some("id=1"), None, &[], &limits)
             .unwrap_err()
@@ -98,10 +95,7 @@ async fn actual_extractors_accept_get_post_and_enforce_configured_body_limits() 
         assert_eq!(axum_params, poem_params);
     }
     let config = SearchParamConfig {
-        limits: sift_query_sqlx::core::QueryLimits {
-            max_raw_query_bytes: 3,
-            ..Default::default()
-        },
+        limits: sift_query_sqlx::core::QueryLimits::default().with_max_raw_query_bytes(3),
         ..Default::default()
     };
     let request = axum::http::Request::builder()

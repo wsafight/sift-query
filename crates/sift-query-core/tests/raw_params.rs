@@ -44,10 +44,7 @@ fn parse_with_limits(
 
 #[test]
 fn a_query_longer_than_the_configured_limit_is_rejected() {
-    let limits = sift_query_core::QueryLimits {
-        max_raw_query_bytes: 3,
-        ..sift_query_core::QueryLimits::default()
-    };
+    let limits = sift_query_core::QueryLimits::default().with_max_raw_query_bytes(3);
     assert_eq!(
         parse_with_limits("abcd", &limits),
         Err(ParamError::QueryTooLong)
@@ -57,10 +54,7 @@ fn a_query_longer_than_the_configured_limit_is_rejected() {
 
 #[test]
 fn the_item_count_limit_is_enforced_during_parsing() {
-    let limits = sift_query_core::QueryLimits {
-        max_raw_items: 1,
-        ..sift_query_core::QueryLimits::default()
-    };
+    let limits = sift_query_core::QueryLimits::default().with_max_raw_items(1);
     assert!(parse_with_limits("a=1", &limits).is_ok());
     assert_eq!(
         parse_with_limits("a=1&b=2", &limits),
@@ -75,10 +69,7 @@ fn an_empty_key_or_an_oversized_key_is_rejected() {
         Err(ParamError::InvalidName(String::new()))
     );
 
-    let limits = sift_query_core::QueryLimits {
-        max_key_bytes: 2,
-        ..sift_query_core::QueryLimits::default()
-    };
+    let limits = sift_query_core::QueryLimits::default().with_max_key_bytes(2);
     assert_eq!(
         parse_with_limits("abc=1", &limits),
         Err(ParamError::InvalidName("abc".to_owned()))
@@ -87,10 +78,7 @@ fn an_empty_key_or_an_oversized_key_is_rejected() {
 
 #[test]
 fn an_oversized_value_is_rejected() {
-    let limits = sift_query_core::QueryLimits {
-        max_value_bytes: 2,
-        ..sift_query_core::QueryLimits::default()
-    };
+    let limits = sift_query_core::QueryLimits::default().with_max_value_bytes(2);
     assert_eq!(
         parse_with_limits("a=abc", &limits),
         Err(ParamError::TooComplex("single parameter value length"))
@@ -99,10 +87,7 @@ fn an_oversized_value_is_rejected() {
 
 #[test]
 fn the_decoded_byte_budget_is_enforced() {
-    let limits = sift_query_core::QueryLimits {
-        max_decoded_bytes: 4,
-        ..sift_query_core::QueryLimits::default()
-    };
+    let limits = sift_query_core::QueryLimits::default().with_max_decoded_bytes(4);
     // "ab=cd" decodes to four bytes, which fits; one more does not.
     assert!(parse_with_limits("ab=cd", &limits).is_ok());
     assert_eq!(

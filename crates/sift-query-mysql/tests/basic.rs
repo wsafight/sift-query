@@ -193,10 +193,7 @@ async fn mysql_scan_and_csv_release_connections() {
         .scan_map(
             &query,
             &ServerScope::unrestricted(),
-            ScanPolicy {
-                max_rows: 2,
-                ..ScanPolicy::default()
-            },
+            ScanPolicy::default().with_max_rows(2),
         )
         .unwrap()
         .await
@@ -207,11 +204,11 @@ async fn mysql_scan_and_csv_release_connections() {
     ));
 
     let mut output = Vec::new();
-    let rows = CsvExporter::new(CsvExportPolicy {
-        max_rows: 10,
-        batch_size: 1,
-        ..CsvExportPolicy::default()
-    })
+    let rows = CsvExporter::new(
+        CsvExportPolicy::default()
+            .with_max_rows(10)
+            .with_batch_size(1),
+    )
     .with_columns([CsvColumn::new("id", "ID"), CsvColumn::new("name", "Name")])
     .export::<User, _>(&search, &query, &ServerScope::unrestricted(), &mut output)
     .await

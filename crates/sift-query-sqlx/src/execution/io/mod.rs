@@ -178,8 +178,13 @@ pub(crate) async fn execute_cluster_raw<E: SearchEntity>(
     options: Option<&SearchOptions<E>>,
     meta: &'static sift_query_core::EntityMeta,
     deadline: Instant,
-) -> Result<(PoolConnection<Postgres>, Result<(i64, Vec<SummaryValue>), PgSearchError>), PgSearchError>
-{
+) -> Result<
+    (
+        PoolConnection<Postgres>,
+        Result<(i64, Vec<SummaryValue>), PgSearchError>,
+    ),
+    PgSearchError,
+> {
     tracing::debug!(
         query_shape_id = prepared.shape_id.0,
         "executing SiftQuery cluster"

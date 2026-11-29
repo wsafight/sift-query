@@ -69,10 +69,7 @@ fn public_descriptions_are_stable_and_do_not_expose_sql() {
     let changed = metadata::describe::<CursorEntity>(
         &QueryPolicy::new(
             ParamNames::default(),
-            QueryLimits {
-                max_page_size: 10,
-                ..QueryLimits::default()
-            },
+            QueryLimits::default().with_max_page_size(10),
         )
         .unwrap(),
     )
@@ -120,10 +117,7 @@ fn rsql_uses_the_same_validated_query_model() {
     assert!(rsql::parse::<CursorEntity>(&deep, &policy).is_err());
     let small = QueryPolicy::new(
         ParamNames::default(),
-        QueryLimits {
-            max_conditions: 1,
-            ..QueryLimits::default()
-        },
+        QueryLimits::default().with_max_conditions(1),
     )
     .unwrap();
     assert!(rsql::parse::<CursorEntity>("id==1;id==2", &small).is_err());

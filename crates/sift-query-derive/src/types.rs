@@ -102,9 +102,7 @@ mod tests {
     }
 
     fn variant(ty: &Type) -> String {
-        value_type_tokens(ty)
-            .expect("supported type")
-            .to_string()
+        value_type_tokens(ty).expect("supported type").to_string()
     }
 
     #[test]

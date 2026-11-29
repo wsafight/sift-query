@@ -236,7 +236,8 @@ where
         if plan.force_empty {
             return Ok(0);
         }
-        self.fetch_count::<E>(self.renderer.render_count(&plan)?).await
+        self.fetch_count::<E>(self.renderer.render_count(&plan)?)
+            .await
     }
 
     pub async fn sum<E, T, K>(
@@ -334,7 +335,6 @@ where
         self.count(query, &scope).await
     }
 
-
     async fn fetch_raw_maps<E>(
         &self,
         rendered: RenderedQuery,
@@ -356,7 +356,10 @@ where
             .collect::<Result<Vec<_>, _>>()
     }
 
-    async fn fetch_count<E: SearchEntity>(&self, rendered: RenderedQuery) -> Result<i64, SearchError> {
+    async fn fetch_count<E: SearchEntity>(
+        &self,
+        rendered: RenderedQuery,
+    ) -> Result<i64, SearchError> {
         let args = B::arguments(&rendered.binds)?;
         let row = timeout(
             self.effective_timeout::<E>(),

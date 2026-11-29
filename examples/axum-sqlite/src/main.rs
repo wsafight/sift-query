@@ -93,9 +93,9 @@ async fn export_ndjson(
 }
 
 async fn query_description() -> Result<Json<serde_json::Value>, WebError> {
-    Ok(Json(
-        sift_query::metadata::openapi::<User>(&QueryPolicy::default())?,
-    ))
+    Ok(Json(sift_query::metadata::openapi::<User>(
+        &QueryPolicy::default(),
+    )?))
 }
 
 #[tokio::main]

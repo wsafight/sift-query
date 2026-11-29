@@ -155,7 +155,12 @@ fn window_count_and_all_m2_aggregates_render_explicitly() {
     {
         builder = builder.avg(age);
     }
-    let options = builder.min(age).max(age).custom(age, custom).build().unwrap();
+    let options = builder
+        .min(age)
+        .max(age)
+        .custom(age, custom)
+        .build()
+        .unwrap();
     let rendered = PgRenderer.render_cluster(&plan, Some(&options)).unwrap();
     for fragment in [
         "sum(u.age)",

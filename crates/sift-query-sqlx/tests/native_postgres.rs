@@ -244,10 +244,7 @@ fn native_types_preserve_rpc_and_cache_binds() {
         .apply(
             QueryPolicy::new(
                 ParamNames::default(),
-                QueryLimits {
-                    max_bind_slots: 1,
-                    ..QueryLimits::default()
-                },
+                QueryLimits::default().with_max_bind_slots(1),
             )
             .unwrap()
             .with_codec(LtreeCodec::new("path"))
@@ -341,10 +338,7 @@ async fn native_queries_against_postgres() -> Result<(), Box<dyn std::error::Err
     let search = PgSiftQuery::with_policy(
         pool.clone(),
         policy.clone(),
-        PgExecutionPolicy {
-            shape_cache_capacity: 16,
-            ..PgExecutionPolicy::default()
-        },
+        PgExecutionPolicy::default().with_shape_cache_capacity(16),
     )?;
     for (field, op, value, expected) in [
         ("document", "fts_plain", "rust", vec![1]),

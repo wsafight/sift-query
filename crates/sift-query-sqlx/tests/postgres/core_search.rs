@@ -226,11 +226,9 @@ async fn executes_list_count_map_and_sum_against_postgres() -> Result<(), Box<dy
     let window_search = PgSiftQuery::with_policy(
         pool.clone(),
         QueryPolicy::default(),
-        PgExecutionPolicy {
-            count_strategy: CountStrategy::WindowWhenPossible,
-            shape_cache_capacity: 16,
-            ..PgExecutionPolicy::default()
-        },
+        PgExecutionPolicy::default()
+            .with_count_strategy(CountStrategy::WindowWhenPossible)
+            .with_shape_cache_capacity(16),
     )?;
     let window_page = window_search
         .search::<User>(&RawParams::parse("page=99&size=2")?, &scope)
@@ -249,11 +247,9 @@ async fn executes_list_count_map_and_sum_against_postgres() -> Result<(), Box<dy
         let strategy_search = PgSiftQuery::with_policy(
             pool.clone(),
             QueryPolicy::default(),
-            PgExecutionPolicy {
-                strategy,
-                max_parallel_queries: 2,
-                ..PgExecutionPolicy::default()
-            },
+            PgExecutionPolicy::default()
+                .with_strategy(strategy)
+                .with_max_parallel_queries(2),
         )?;
         let strategy_page = strategy_search.search::<User>(&raw, &scope).await?;
         assert_eq!(strategy_page.total_count, 3);

@@ -380,10 +380,7 @@ fn derived_entities_reject_a_mismatched_query_policy() {
         .unwrap()
         .parse::<Detailed>(&RawParams::parse("").unwrap())
         .unwrap();
-    let limits = sift_query::QueryLimits {
-        max_conditions: 4,
-        ..sift_query::QueryLimits::default()
-    };
+    let limits = sift_query::QueryLimits::default().with_max_conditions(4);
     let other = QueryPolicy::new(sift_query::ParamNames::default(), limits).unwrap();
     assert!(sift_query::QueryInput::into_user_query(&query, &other).is_err());
 }
@@ -474,6 +471,12 @@ struct HTTPRequest {
 #[test]
 fn derived_acronym_names_group_uppercase_runs_in_snake_case() {
     assert_eq!(HTTPRequest::META.from, "http_request");
-    assert_eq!(HTTPRequest::META.resolve_field("userID").unwrap().column, "user_id");
-    assert_eq!(HTTPRequest::META.resolve_field("apiURL").unwrap().column, "api_url");
+    assert_eq!(
+        HTTPRequest::META.resolve_field("userID").unwrap().column,
+        "user_id"
+    );
+    assert_eq!(
+        HTTPRequest::META.resolve_field("apiURL").unwrap().column,
+        "api_url"
+    );
 }

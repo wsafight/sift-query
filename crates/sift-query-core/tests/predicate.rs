@@ -160,10 +160,7 @@ fn try_all_and_hard_limits_guard_against_u16_arena_overflow() {
         Err(ParamError::TooComplex("predicate node count"))
     );
 
-    let limits = sift_query_core::QueryLimits {
-        max_conditions: usize::from(u16::MAX),
-        ..sift_query_core::QueryLimits::default()
-    };
+    let limits = sift_query_core::QueryLimits::default().with_max_conditions(usize::from(u16::MAX));
     assert!(
         sift_query_core::QueryPolicy::with_hard_limits(
             sift_query_core::ParamNames::default(),

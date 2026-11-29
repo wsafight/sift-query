@@ -155,7 +155,13 @@ async fn fetch_window_rows_raw(
     mut connection: sqlx::pool::PoolConnection<Postgres>,
     prepared: PreparedPgQuery,
     deadline: Instant,
-) -> Result<(sqlx::pool::PoolConnection<Postgres>, Result<Vec<PgRow>, sqlx::Error>), PgSearchError> {
+) -> Result<
+    (
+        sqlx::pool::PoolConnection<Postgres>,
+        Result<Vec<PgRow>, sqlx::Error>,
+    ),
+    PgSearchError,
+> {
     let result = timeout_at(
         deadline,
         sqlx::query_with(prepared.sql(), prepared.arguments).fetch_all(&mut *connection),

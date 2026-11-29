@@ -3,9 +3,7 @@
 
 use sift_query_core::{ParamError, PlanError};
 use sift_query_sqlx::web::public_error_diagnostic;
-use sift_query_sqlx::{
-    DecodeError, PgSearchError, TimeoutStage, public_error,
-};
+use sift_query_sqlx::{DecodeError, PgSearchError, TimeoutStage, public_error};
 
 #[test]
 fn error_variants_map_to_stable_status_and_code_pairs() {
@@ -53,11 +51,7 @@ fn error_variants_map_to_stable_status_and_code_pairs() {
     ];
     for (error, status, code) in cases {
         let public = public_error(&error);
-        assert_eq!(
-            (public.status, public.code),
-            (status, code),
-            "{error:?}"
-        );
+        assert_eq!((public.status, public.code), (status, code), "{error:?}");
     }
 }
 
@@ -176,7 +170,10 @@ fn every_param_error_variant_maps_to_a_reason_category() {
             ParamError::InvalidGroupExpr("x".to_owned()),
             "invalid_group_expression",
         ),
-        (ParamError::UndefinedGroup("x".to_owned()), "undefined_group"),
+        (
+            ParamError::UndefinedGroup("x".to_owned()),
+            "undefined_group",
+        ),
         (ParamError::UnusedGroup("x".to_owned()), "unused_group"),
         (ParamError::MixedPredicatePhase, "mixed_predicate_phase"),
         (ParamError::UnstablePagination, "unstable_pagination"),

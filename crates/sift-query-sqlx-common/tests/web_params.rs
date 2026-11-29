@@ -24,23 +24,56 @@ fn validate_request_method_matrix() {
 #[test]
 fn post_requires_form_content_type_and_no_query_string() {
     // A non-empty query string on a POST is a conflict.
-    let conflict = SearchParams::validate_request("POST", Some("id=1"), Some("application/x-www-form-urlencoded")).unwrap_err();
+    let conflict = SearchParams::validate_request(
+        "POST",
+        Some("id=1"),
+        Some("application/x-www-form-urlencoded"),
+    )
+    .unwrap_err();
     assert_eq!(conflict.0.status, 400);
     assert_eq!(conflict.0.code, "conflicting_query_body");
     // An explicitly empty query string is not a conflict.
-    assert!(SearchParams::validate_request(
-        "POST",
-        Some(""),
-        Some("application/x-www-form-urlencoded")
-    )
-    .is_ok());
+    assert!(
+        SearchParams::validate_request("POST", Some(""), Some("application/x-www-form-urlencoded"))
+            .is_ok()
+    );
 
     // Content type acceptance matrix.
-    assert!(SearchParams::validate_request("POST", None, Some("application/x-www-form-urlencoded")).is_ok());
-    assert!(SearchParams::validate_request("POST", None, Some("APPLICATION/X-WWW-FORM-URLENCODED")).is_ok(), "case-insensitive");
-    assert!(SearchParams::validate_request("POST", None, Some("application/x-www-form-urlencoded; charset=utf-8")).is_ok());
-    assert!(SearchParams::validate_request("POST", None, Some("application/x-www-form-urlencoded;charset=UTF-8")).is_ok(), "case-insensitive utf-8");
-    assert!(SearchParams::validate_request("POST", None, Some("application/x-www-form-urlencoded; charset=\"utf-8\"")).is_ok(), "quoted charset");
+    assert!(
+        SearchParams::validate_request("POST", None, Some("application/x-www-form-urlencoded"))
+            .is_ok()
+    );
+    assert!(
+        SearchParams::validate_request("POST", None, Some("APPLICATION/X-WWW-FORM-URLENCODED"))
+            .is_ok(),
+        "case-insensitive"
+    );
+    assert!(
+        SearchParams::validate_request(
+            "POST",
+            None,
+            Some("application/x-www-form-urlencoded; charset=utf-8")
+        )
+        .is_ok()
+    );
+    assert!(
+        SearchParams::validate_request(
+            "POST",
+            None,
+            Some("application/x-www-form-urlencoded;charset=UTF-8")
+        )
+        .is_ok(),
+        "case-insensitive utf-8"
+    );
+    assert!(
+        SearchParams::validate_request(
+            "POST",
+            None,
+            Some("application/x-www-form-urlencoded; charset=\"utf-8\"")
+        )
+        .is_ok(),
+        "quoted charset"
+    );
     for bad in [
         None,
         Some(""),
@@ -58,7 +91,8 @@ fn post_requires_form_content_type_and_no_query_string() {
 
 #[test]
 fn parse_request_get_uses_the_query_string_and_ignores_body() {
-    let parsed = SearchParams::parse_request("GET", Some("id=1"), None, b"garbage", &limits()).unwrap();
+    let parsed =
+        SearchParams::parse_request("GET", Some("id=1"), None, b"garbage", &limits()).unwrap();
     assert_eq!(parsed.raw().entries().len(), 1);
     // GET without a query string is an empty parameter set, not an error.
     let empty = SearchParams::parse_request("GET", None, None, &[], &limits()).unwrap();
@@ -118,7 +152,9 @@ fn public_error_maps_transport_semantics() {
     let invalid = public_error(&SearchError::Param(ParamError::UnstablePagination));
     assert_eq!((invalid.status, invalid.code), (400, "invalid_query"));
 
-    let timeout = public_error(&SearchError::Timeout(sift_query_sqlx_common::TimeoutStage::ListQuery));
+    let timeout = public_error(&SearchError::Timeout(
+        sift_query_sqlx_common::TimeoutStage::ListQuery,
+    ));
     assert_eq!((timeout.status, timeout.code), (504, "query_timeout"));
 
     let scan = public_error(&SearchError::ScanLimitExceeded { max_rows: 100 });

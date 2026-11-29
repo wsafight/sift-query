@@ -3,6 +3,7 @@ pub(crate) use sift_query_algorithm::is_ascii_name as is_name;
 
 /// Names of protocol-level control parameters.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ParamNames {
     pub page: String,
     pub size: String,
@@ -29,6 +30,91 @@ impl Default for ParamNames {
             group_expr: "gexpr".to_owned(),
             only_select: "onlySelect".to_owned(),
             select_exclude: "selectExclude".to_owned(),
+        }
+    }
+}
+
+impl ParamNames {
+    /// Builder-style setters keep the struct `#[non_exhaustive]` constructible:
+    /// chain them on `Self::default()` instead of using struct literal syntax,
+    /// which is unavailable outside the defining crate.
+    #[must_use]
+    pub fn with_page(self, page: impl Into<String>) -> Self {
+        Self {
+            page: page.into(),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_size(self, size: impl Into<String>) -> Self {
+        Self {
+            size: size.into(),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_offset(self, offset: impl Into<String>) -> Self {
+        Self {
+            offset: offset.into(),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_cursor(self, cursor: impl Into<String>) -> Self {
+        Self {
+            cursor: cursor.into(),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_sort(self, sort: impl Into<String>) -> Self {
+        Self {
+            sort: sort.into(),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_order(self, order: impl Into<String>) -> Self {
+        Self {
+            order: order.into(),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_order_by(self, order_by: impl Into<String>) -> Self {
+        Self {
+            order_by: order_by.into(),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_group_expr(self, group_expr: impl Into<String>) -> Self {
+        Self {
+            group_expr: group_expr.into(),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_only_select(self, only_select: impl Into<String>) -> Self {
+        Self {
+            only_select: only_select.into(),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_select_exclude(self, select_exclude: impl Into<String>) -> Self {
+        Self {
+            select_exclude: select_exclude.into(),
+            ..self
         }
     }
 }

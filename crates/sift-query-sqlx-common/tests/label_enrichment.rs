@@ -4,8 +4,7 @@ use sift_query::RowValue;
 use sift_query_derive::SearchEntity;
 use sift_query_sqlx_common::{
     DictionaryLabelLoader, EnrichContext, ExtensionError, ExtensionFuture, Extensions, Label,
-    LabelEnricher, LabelFailurePolicy, LabelLoader, MissingLabelPolicy, Page, PageEnricher,
-    RowMap,
+    LabelEnricher, LabelFailurePolicy, LabelLoader, MissingLabelPolicy, Page, PageEnricher, RowMap,
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -80,7 +79,10 @@ async fn empty_pages_never_invoke_loaders() {
         .bind("status", "status_dict")
         .with_loader(CountingLoader(std::sync::Arc::clone(&calls)));
     let output = enricher.enrich(page(Vec::new()), context()).await.unwrap();
-    assert_eq!(output.data, [] as [indexmap::map::IndexMap<std::string::String, sift_query::RowValue>; 0]);
+    assert_eq!(
+        output.data,
+        [] as [indexmap::map::IndexMap<std::string::String, sift_query::RowValue>; 0]
+    );
     assert_eq!(calls.load(Ordering::SeqCst), 0, "empty pages skip loaders");
 }
 
@@ -92,7 +94,10 @@ async fn missing_ids_follow_the_missing_label_policy() {
         .bind("status", "status_dict")
         .with_loader(loader());
     let output = omit.enrich(page(input_rows()), context()).await.unwrap();
-    assert!(!output.data[0].contains_key("statusLabel"), "omit leaves no key");
+    assert!(
+        !output.data[0].contains_key("statusLabel"),
+        "omit leaves no key"
+    );
 
     let null = LabelEnricher::new()
         .bind("status", "status_dict")
@@ -123,7 +128,9 @@ async fn loader_failures_fail_closed_unless_keep_rows_is_configured() {
         }
     }
     let input = || page(vec![row(&[("status", RowValue::I64(1))])]);
-    let strict = LabelEnricher::new().bind("status", "status_dict").with_loader(Broken);
+    let strict = LabelEnricher::new()
+        .bind("status", "status_dict")
+        .with_loader(Broken);
     assert!(strict.enrich(input(), context()).await.is_err());
 
     let lenient = LabelEnricher::new()
@@ -131,7 +138,10 @@ async fn loader_failures_fail_closed_unless_keep_rows_is_configured() {
         .with_loader(Broken)
         .with_failure_policy(LabelFailurePolicy::KeepRows);
     let output = lenient.enrich(input(), context()).await.unwrap();
-    assert!(!output.data[0].contains_key("statusLabel"), "rows survive without labels");
+    assert!(
+        !output.data[0].contains_key("statusLabel"),
+        "rows survive without labels"
+    );
 }
 
 #[tokio::test]
@@ -199,13 +209,21 @@ async fn loaders_must_not_return_duplicate_or_unrequested_ids() {
         fn load(&self, _: &str, _: Vec<String>) -> ExtensionFuture<Vec<Label>> {
             Box::pin(async {
                 Ok(vec![
-                    Label { id: "1".to_owned(), label: "ok".to_owned() },
-                    Label { id: "1".to_owned(), label: "dupe".to_owned() },
+                    Label {
+                        id: "1".to_owned(),
+                        label: "ok".to_owned(),
+                    },
+                    Label {
+                        id: "1".to_owned(),
+                        label: "dupe".to_owned(),
+                    },
                 ])
             })
         }
     }
-    let enricher = LabelEnricher::new().bind("status", "status_dict").with_loader(Bad);
+    let enricher = LabelEnricher::new()
+        .bind("status", "status_dict")
+        .with_loader(Bad);
     assert!(matches!(
         enricher
             .enrich(page(vec![row(&[("status", RowValue::I64(1))])]), context())
@@ -222,17 +240,27 @@ async fn loaders_must_not_return_duplicate_or_unrequested_ids() {
             fn load(&self, _: &str, _: Vec<String>) -> ExtensionFuture<Vec<Label>> {
                 Box::pin(async {
                     Ok(vec![
-                        Label { id: "1".to_owned(), label: "ok".to_owned() },
-                        Label { id: "999".to_owned(), label: "extra".to_owned() },
+                        Label {
+                            id: "1".to_owned(),
+                            label: "ok".to_owned(),
+                        },
+                        Label {
+                            id: "999".to_owned(),
+                            label: "extra".to_owned(),
+                        },
                     ])
                 })
             }
         }
-        let enricher = LabelEnricher::new().bind("status", "status_dict").with_loader(Unrequested);
-        assert!(enricher
-            .enrich(page(vec![row(&[("status", RowValue::I64(1))])]), context())
-            .await
-            .is_err());
+        let enricher = LabelEnricher::new()
+            .bind("status", "status_dict")
+            .with_loader(Unrequested);
+        assert!(
+            enricher
+                .enrich(page(vec![row(&[("status", RowValue::I64(1))])]), context())
+                .await
+                .is_err()
+        );
     }
 }
 
@@ -272,10 +300,22 @@ fn budget_configuration_validation() {
     assert!(LabelEnricher::new().with_concurrency(0).is_err());
     assert!(LabelEnricher::new().with_concurrency(1024).is_ok());
     assert!(LabelEnricher::new().with_concurrency(1025).is_err());
-    assert!(LabelEnricher::new().with_cache(0, Duration::from_secs(1)).is_err());
+    assert!(
+        LabelEnricher::new()
+            .with_cache(0, Duration::from_secs(1))
+            .is_err()
+    );
     assert!(LabelEnricher::new().with_cache(1, Duration::ZERO).is_err());
-    assert!(LabelEnricher::new().with_cache(16_384, Duration::from_secs(1)).is_ok());
-    assert!(LabelEnricher::new().with_cache(16_385, Duration::from_secs(1)).is_err());
+    assert!(
+        LabelEnricher::new()
+            .with_cache(16_384, Duration::from_secs(1))
+            .is_ok()
+    );
+    assert!(
+        LabelEnricher::new()
+            .with_cache(16_385, Duration::from_secs(1))
+            .is_err()
+    );
 }
 
 #[tokio::test]
@@ -291,7 +331,10 @@ async fn cached_labels_skip_the_loader_on_repeat_lookups() {
             self.calls.fetch_add(1, Ordering::SeqCst);
             let labels = ids
                 .into_iter()
-                .map(|id| Label { id: id.clone(), label: format!("L{id}") })
+                .map(|id| Label {
+                    id: id.clone(),
+                    label: format!("L{id}"),
+                })
                 .collect();
             Box::pin(async move { Ok(labels) })
         }
@@ -299,7 +342,9 @@ async fn cached_labels_skip_the_loader_on_repeat_lookups() {
     let calls = std::sync::Arc::new(AtomicUsize::new(0));
     let enricher = LabelEnricher::new()
         .bind("status", "status_dict")
-        .with_loader(Counting { calls: std::sync::Arc::clone(&calls) })
+        .with_loader(Counting {
+            calls: std::sync::Arc::clone(&calls),
+        })
         .with_cache(64, Duration::from_secs(60))
         .unwrap();
     let input = || page(vec![row(&[("status", RowValue::I64(1))])]);
@@ -337,7 +382,11 @@ async fn extensions_pipeline_preserves_page_invariants() {
     // An enricher that drops rows violates the invariant and is rejected.
     struct Shrinking;
     impl PageEnricher for Shrinking {
-        fn enrich(&self, mut page: Page<RowMap>, _: EnrichContext) -> ExtensionFuture<Page<RowMap>> {
+        fn enrich(
+            &self,
+            mut page: Page<RowMap>,
+            _: EnrichContext,
+        ) -> ExtensionFuture<Page<RowMap>> {
             page.data.pop();
             Box::pin(async move { Ok(page) })
         }
@@ -345,28 +394,45 @@ async fn extensions_pipeline_preserves_page_invariants() {
     let mut extensions = Extensions::default();
     extensions.push_page_enricher(Shrinking);
     let result = extensions
-        .enrich_page("entity", "list", page(vec![row(&[("id", RowValue::I64(1))])]))
+        .enrich_page(
+            "entity",
+            "list",
+            page(vec![row(&[("id", RowValue::I64(1))])]),
+        )
         .await;
     assert!(matches!(
         result,
-        Err(ExtensionError::Rejected { extension: "page_enricher", .. })
+        Err(ExtensionError::Rejected {
+            extension: "page_enricher",
+            ..
+        })
     ));
 
     // Metadata mutations are equally rejected.
     {
         struct CountInflating;
         impl PageEnricher for CountInflating {
-            fn enrich(&self, mut page: Page<RowMap>, _: EnrichContext) -> ExtensionFuture<Page<RowMap>> {
+            fn enrich(
+                &self,
+                mut page: Page<RowMap>,
+                _: EnrichContext,
+            ) -> ExtensionFuture<Page<RowMap>> {
                 page.total_count += 1;
                 Box::pin(async move { Ok(page) })
             }
         }
         let mut extensions = Extensions::default();
         extensions.push_page_enricher(CountInflating);
-        assert!(extensions
-            .enrich_page("entity", "list", page(vec![row(&[("id", RowValue::I64(1))])]))
-            .await
-            .is_err());
+        assert!(
+            extensions
+                .enrich_page(
+                    "entity",
+                    "list",
+                    page(vec![row(&[("id", RowValue::I64(1))])])
+                )
+                .await
+                .is_err()
+        );
     }
 
     // A pass-through label enricher composes cleanly and preserves metadata.
@@ -381,7 +447,10 @@ async fn extensions_pipeline_preserves_page_invariants() {
     let mut input = page(vec![row(&[("status", RowValue::I64(1))])]);
     input.total_count = 5;
     input.next_cursor = Some("cursor".to_owned());
-    let output = extensions.enrich_page("entity", "list", input).await.unwrap();
+    let output = extensions
+        .enrich_page("entity", "list", input)
+        .await
+        .unwrap();
     assert_eq!(output.total_count, 5);
     assert_eq!(output.next_cursor.as_deref(), Some("cursor"));
     assert_eq!(output.data.len(), 1);

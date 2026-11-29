@@ -81,9 +81,15 @@ fn enc(value: &str) -> String {
 async fn comparison_operators_match_expected_rows() {
     let search = fixture().await;
     assert_eq!(ids(&search, "score=30").await, vec![3]);
-    assert_eq!(ids(&search, "score=30&score-op=ne").await, vec![1, 2, 4, 5, 6, 7]);
+    assert_eq!(
+        ids(&search, "score=30&score-op=ne").await,
+        vec![1, 2, 4, 5, 6, 7]
+    );
     assert_eq!(ids(&search, "score=30&score-op=gt").await, vec![4, 5, 6, 7]);
-    assert_eq!(ids(&search, "score=30&score-op=ge").await, vec![3, 4, 5, 6, 7]);
+    assert_eq!(
+        ids(&search, "score=30&score-op=ge").await,
+        vec![3, 4, 5, 6, 7]
+    );
     assert_eq!(ids(&search, "score=30&score-op=lt").await, vec![1, 2]);
     assert_eq!(ids(&search, "score=30&score-op=le").await, vec![1, 2, 3]);
 }

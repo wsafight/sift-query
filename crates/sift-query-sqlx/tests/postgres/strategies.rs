@@ -25,11 +25,9 @@ async fn parallel_and_snapshot_strategies_run_both_queries()
         let search = PgSiftQuery::with_policy(
             pool.clone(),
             QueryPolicy::default(),
-            PgExecutionPolicy {
-                strategy,
-                max_parallel_queries: 2,
-                ..PgExecutionPolicy::default()
-            },
+            PgExecutionPolicy::default()
+                .with_strategy(strategy)
+                .with_max_parallel_queries(2),
         )?;
 
         let page = search.search::<Wide>(&raw, &scope).await?;

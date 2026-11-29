@@ -1,9 +1,9 @@
 use futures_util::StreamExt;
 use sift_query_core::{QueryInput, SearchEntity, ServerScope};
-pub use sift_query_sqlx_common::{NdjsonExportDescriptor, NdjsonExportPolicy};
 use sift_query_sqlx_common::{
     ExportLimiter, validate_export_policy, write_ndjson_batch, write_ndjson_page,
 };
+pub use sift_query_sqlx_common::{NdjsonExportDescriptor, NdjsonExportPolicy};
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 use tokio::time::{Instant, timeout_at};
 
@@ -72,7 +72,12 @@ impl NdjsonExporter {
             .checked_add(self.policy.timeout)
             .unwrap_or_else(Instant::now);
         let _permit = match &self.limiter {
-            Some(limiter) => Some(limiter.acquire_until(deadline).await.map_err(map_csv_error)?),
+            Some(limiter) => Some(
+                limiter
+                    .acquire_until(deadline)
+                    .await
+                    .map_err(map_csv_error)?,
+            ),
             None => None,
         };
         let query = query.into_user_query(&search.policy)?;
@@ -83,11 +88,10 @@ impl NdjsonExporter {
         let rows = search.scan_map_stream(
             &query,
             scope,
-            ScanPolicy {
-                max_rows: self.policy.max_rows,
-                batch_size: self.policy.batch_size,
-                timeout: remaining.min(self.policy.timeout),
-            },
+            ScanPolicy::default()
+                .with_max_rows(self.policy.max_rows)
+                .with_batch_size(self.policy.batch_size)
+                .with_timeout(remaining.min(self.policy.timeout)),
         )?;
         search
             .observe::<E, _>(
@@ -121,7 +125,12 @@ impl NdjsonExporter {
             .checked_add(self.policy.timeout)
             .unwrap_or_else(Instant::now);
         let _permit = match &self.limiter {
-            Some(limiter) => Some(limiter.acquire_until(deadline).await.map_err(map_csv_error)?),
+            Some(limiter) => Some(
+                limiter
+                    .acquire_until(deadline)
+                    .await
+                    .map_err(map_csv_error)?,
+            ),
             None => None,
         };
         let query = query.into_user_query(&search.policy)?;
@@ -133,11 +142,10 @@ impl NdjsonExporter {
             context,
             &query,
             scope,
-            ScanPolicy {
-                max_rows: self.policy.max_rows,
-                batch_size: self.policy.batch_size,
-                timeout: remaining.min(self.policy.timeout),
-            },
+            ScanPolicy::default()
+                .with_max_rows(self.policy.max_rows)
+                .with_batch_size(self.policy.batch_size)
+                .with_timeout(remaining.min(self.policy.timeout)),
         )?;
         search
             .observe::<E, _>(

@@ -281,22 +281,28 @@ mod tests {
 
     #[test]
     fn rejects_non_join_fragments() {
-        assert!(config_for(quote!(
-            #[search_entity(joins = ["WHERE x = 1"])]
-            struct User {}
-        ))
-        .is_err());
-        assert!(config_for(quote!(
-            #[search_entity(joins = [""])]
-            struct User {}
-        ))
-        .is_err());
+        assert!(
+            config_for(quote!(
+                #[search_entity(joins = ["WHERE x = 1"])]
+                struct User {}
+            ))
+            .is_err()
+        );
+        assert!(
+            config_for(quote!(
+                #[search_entity(joins = [""])]
+                struct User {}
+            ))
+            .is_err()
+        );
         // Prefix alone is not enough: "JOINED" does not start with "JOIN ".
-        assert!(config_for(quote!(
-            #[search_entity(joins = ["JOINED a ON a.id = t.id"])]
-            struct User {}
-        ))
-        .is_err());
+        assert!(
+            config_for(quote!(
+                #[search_entity(joins = ["JOINED a ON a.id = t.id"])]
+                struct User {}
+            ))
+            .is_err()
+        );
     }
 
     #[test]
@@ -366,11 +372,13 @@ mod tests {
 
     #[test]
     fn rejects_unknown_column_case() {
-        assert!(config_for(quote!(
-            #[search_entity(column_case = "camel")]
-            struct User {}
-        ))
-        .is_err());
+        assert!(
+            config_for(quote!(
+                #[search_entity(column_case = "camel")]
+                struct User {}
+            ))
+            .is_err()
+        );
     }
 
     #[test]

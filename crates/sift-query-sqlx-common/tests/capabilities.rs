@@ -7,7 +7,11 @@ use sift_query_sqlx_common::{
 
 #[test]
 fn postgres_is_the_only_spatial_and_json_backend() {
-    for backend in [BackendKind::MySql, BackendKind::MariaDb, BackendKind::Sqlite] {
+    for backend in [
+        BackendKind::MySql,
+        BackendKind::MariaDb,
+        BackendKind::Sqlite,
+    ] {
         let set = backend_capabilities(backend);
         assert!(!set.supports(BackendCapability::JsonValues), "{backend:?}");
         assert!(!set.supports(BackendCapability::Arrays), "{backend:?}");
@@ -44,7 +48,10 @@ fn every_backend_supports_the_portable_baseline() {
             BackendCapability::ServerScope,
             BackendCapability::Transactions,
         ] {
-            assert!(set.supports(capability), "{backend:?} must support {capability:?}");
+            assert!(
+                set.supports(capability),
+                "{backend:?} must support {capability:?}"
+            );
         }
     }
 }
@@ -105,13 +112,22 @@ fn timeout_stage_display_names_are_stable() {
 #[test]
 fn search_error_messages_do_not_embed_raw_values_by_default() {
     let scan = SearchError::ScanLimitExceeded { max_rows: 9 };
-    assert_eq!(scan.to_string(), "scan exceeded its maximum row budget of 9");
-    assert_eq!(SearchError::ScanQueueFull.to_string(), "scan waiting queue is full");
+    assert_eq!(
+        scan.to_string(),
+        "scan exceeded its maximum row budget of 9"
+    );
+    assert_eq!(
+        SearchError::ScanQueueFull.to_string(),
+        "scan waiting queue is full"
+    );
     let timeout = SearchError::Timeout(TimeoutStage::Export);
     assert_eq!(timeout.to_string(), "query timed out during export");
     let decode = SearchError::Decode {
         column: "id".to_owned(),
         reason: "u64 overflow".to_owned(),
     };
-    assert_eq!(decode.to_string(), "failed to decode column id: u64 overflow");
+    assert_eq!(
+        decode.to_string(),
+        "failed to decode column id: u64 overflow"
+    );
 }

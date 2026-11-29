@@ -126,10 +126,7 @@ async fn rls_isolation_and_cleanup_against_postgres() -> Result<(), Box<dyn std:
     let slow = PgSiftQuery::with_policy(
         pool.clone(),
         QueryPolicy::default(),
-        PgExecutionPolicy {
-            timeout: Duration::from_millis(50),
-            ..PgExecutionPolicy::default()
-        },
+        PgExecutionPolicy::default().with_timeout(Duration::from_millis(50)),
     )?;
     assert!(
         slow.search_rls::<Slow>(&first, &raw, &ServerScope::unrestricted())

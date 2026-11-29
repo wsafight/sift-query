@@ -1,4 +1,6 @@
-use sift_query_algorithm::{BoundedLruMap, InvalidCapacity, StableHasher64, TtlLruMap, FNV1A_64_OFFSET_BASIS};
+use sift_query_algorithm::{
+    BoundedLruMap, FNV1A_64_OFFSET_BASIS, InvalidCapacity, StableHasher64, TtlLruMap,
+};
 use std::time::Duration;
 
 #[test]

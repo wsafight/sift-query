@@ -3,9 +3,7 @@
 #![cfg(feature = "metrics")]
 extern crate sift_query_core as sift_query;
 
-use metrics::{
-    Counter, Gauge, Histogram, Key, KeyName, Metadata, Recorder, SharedString, Unit,
-};
+use metrics::{Counter, Gauge, Histogram, Key, KeyName, Metadata, Recorder, SharedString, Unit};
 use metrics::{CounterFn, GaugeFn, HistogramFn};
 use sift_query_core::{RawParams, ServerScope};
 use sift_query_derive::SearchEntity;

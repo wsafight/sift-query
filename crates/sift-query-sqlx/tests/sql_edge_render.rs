@@ -5,9 +5,9 @@
 #[path = "renderer_coverage/support.rs"]
 mod support;
 
-use support::*;
 use sift_query_core::{Condition, PredicateArena, PredicatePhase};
 use sift_query_sqlx::RenderError;
+use support::*;
 
 fn user_plan(query: &str) -> QueryPlan<User> {
     plan::<User>(query, QueryTarget::TypedPage)
@@ -30,8 +30,11 @@ fn condition(field: FieldId, operator: Operator, values: Vec<ScalarValue>) -> Co
 #[test]
 fn a_between_condition_with_one_value_is_reported() {
     let mut built = user_plan("");
-    built.row_predicate =
-        PredicateArena::from_condition(condition(FieldId(0), Operator::Between, vec![ScalarValue::I64(1)]));
+    built.row_predicate = PredicateArena::from_condition(condition(
+        FieldId(0),
+        Operator::Between,
+        vec![ScalarValue::I64(1)],
+    ));
     assert_eq!(
         PgRenderer.render_list(&built).unwrap_err(),
         RenderError::InvalidCondition("id needs two values".to_owned())
@@ -82,8 +85,11 @@ fn an_or_like_without_patterns_is_reported() {
 fn like_operators_reject_non_text_values() {
     for operator in [Operator::StartWith, Operator::EndWith, Operator::Contain] {
         let mut built = user_plan("");
-        built.row_predicate =
-            PredicateArena::from_condition(condition(FieldId(1), operator, vec![ScalarValue::I64(1)]));
+        built.row_predicate = PredicateArena::from_condition(condition(
+            FieldId(1),
+            operator,
+            vec![ScalarValue::I64(1)],
+        ));
         assert_eq!(
             PgRenderer.render_list(&built).unwrap_err(),
             RenderError::InvalidCondition("name needs a text value".to_owned()),
@@ -91,8 +97,11 @@ fn like_operators_reject_non_text_values() {
         );
     }
     let mut built = user_plan("");
-    built.row_predicate =
-        PredicateArena::from_condition(condition(FieldId(1), Operator::NotLike, vec![ScalarValue::I64(1)]));
+    built.row_predicate = PredicateArena::from_condition(condition(
+        FieldId(1),
+        Operator::NotLike,
+        vec![ScalarValue::I64(1)],
+    ));
     assert_eq!(
         PgRenderer.render_list(&built).unwrap_err(),
         RenderError::InvalidCondition("name needs a text pattern".to_owned())
@@ -197,11 +206,12 @@ fn typed_custom_operators_cast_their_bind_placeholders() {
     let built =
         QueryPlan::new(&query, &ServerScope::unrestricted(), QueryTarget::TypedPage).unwrap();
     let rendered = PgRenderer.render_list(&built).unwrap();
-    assert!(rendered.sql.contains("u.id <@ $1::bigint"), "{}", rendered.sql);
-    assert_eq!(
-        rendered.binds[0],
-        PgBindValue::Scalar(ScalarValue::I64(5))
+    assert!(
+        rendered.sql.contains("u.id <@ $1::bigint"),
+        "{}",
+        rendered.sql
     );
+    assert_eq!(rendered.binds[0], PgBindValue::Scalar(ScalarValue::I64(5)));
 }
 
 #[test]
@@ -303,7 +313,11 @@ fn unicode_aliases_are_quoted_verbatim() {
     let rendered = PgRenderer
         .render_list(&plan::<UnicodeAlias>("", QueryTarget::TypedPage))
         .unwrap();
-    assert!(rendered.sql.contains("u.id AS \"名前\""), "{}", rendered.sql);
+    assert!(
+        rendered.sql.contains("u.id AS \"名前\""),
+        "{}",
+        rendered.sql
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -355,7 +369,10 @@ fn mixed_direction_multi_key_orders_render_null_ordering_explicitly() {
     );
 
     let rendered = PgRenderer
-        .render_list(&plan::<User>("sort=name&order=desc", QueryTarget::TypedPage))
+        .render_list(&plan::<User>(
+            "sort=name&order=desc",
+            QueryTarget::TypedPage,
+        ))
         .unwrap();
     assert!(
         rendered
@@ -391,8 +408,6 @@ fn always_true_and_always_false_compose_without_dropping_binds() {
         "{}",
         rendered.sql
     );
-    let rendered = PgRenderer
-        .render_list(&user_plan("id-op=af"))
-        .unwrap();
+    let rendered = PgRenderer.render_list(&user_plan("id-op=af")).unwrap();
     assert!(rendered.sql.contains("1 = 0"), "{}", rendered.sql);
 }

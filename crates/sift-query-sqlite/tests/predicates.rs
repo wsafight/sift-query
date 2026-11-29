@@ -71,10 +71,7 @@ async fn conditions_on_distinct_fields_combine_with_and() {
         ids(&search, "tenant=1&score=15&score-op=ge").await,
         vec![2, 3]
     );
-    assert_eq!(
-        ids(&search, "tenant=1&title=al&title-op=sw").await,
-        vec![1]
-    );
+    assert_eq!(ids(&search, "tenant=1&title=al&title-op=sw").await, vec![1]);
 }
 
 #[tokio::test]
@@ -175,18 +172,11 @@ async fn authorized_search_applies_scope_from_context() {
     let search = fixture().await;
     let provider = |tenant: &i32| {
         ServerScope::<Doc>::new()
-            .eq(
-                FieldRef::<Doc, i32, ScalarKind>::new(FieldId(1)),
-                *tenant,
-            )
+            .eq(FieldRef::<Doc, i32, ScalarKind>::new(FieldId(1)), *tenant)
             .build()
     };
     let page = search
-        .search_authorized(
-            &RawParams::parse("size=50").unwrap(),
-            &2_i32,
-            &provider,
-        )
+        .search_authorized(&RawParams::parse("size=50").unwrap(), &2_i32, &provider)
         .await
         .unwrap();
     assert_eq!(
@@ -194,11 +184,7 @@ async fn authorized_search_applies_scope_from_context() {
         vec![4, 5]
     );
     let count = search
-        .count_authorized(
-            &RawParams::parse("size=50").unwrap(),
-            &1_i32,
-            &provider,
-        )
+        .count_authorized(&RawParams::parse("size=50").unwrap(), &1_i32, &provider)
         .await
         .unwrap();
     assert_eq!(count, 3);
@@ -208,10 +194,7 @@ async fn authorized_search_applies_scope_from_context() {
 async fn in_list_server_scope_limits_to_tenant_set() {
     let search = fixture().await;
     let scope = ServerScope::<Doc>::new()
-        .in_list(
-            FieldRef::<Doc, i32, ScalarKind>::new(FieldId(1)),
-            [2_i32],
-        )
+        .in_list(FieldRef::<Doc, i32, ScalarKind>::new(FieldId(1)), [2_i32])
         .build()
         .unwrap();
     // User filter applies on top of the server scope.

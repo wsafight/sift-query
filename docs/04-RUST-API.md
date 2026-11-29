@@ -990,3 +990,50 @@ PostgreSQL 还提供以下运维和分析入口：
 
 - 对 `#[non_exhaustive]` 枚举的下游/内部 match 必须 fail-closed：渲染器对未知 `BucketRequest` 种类返回 `RenderError::InvalidCondition` 而非静默忽略；便携 `PoolRouteError` 到后端错误的转换对未知变体映射为拒绝语义。
 - 封闭枚举的引擎内穷举 match 是有意的编译哨兵：新增变体时编译器强制审计每一处渲染/求值点，这正是封闭集合的价值。
+
+## 附录 B：配置结构体构造面审计（2026-11-30）
+
+依据 `16-API-STABILITY.md` 第 3.2 节。用户可构造的配置结构体统一采用 `#[non_exhaustive]` + 逐字段 `with_*` builder（链在 `Type::default()` 上）：
+
+| 结构体 | crate | 构造方式 |
+| --- | --- | --- |
+| `QueryLimits` | core | `QueryLimits::default().with_max_page_size(50)…` |
+| `ParamNames` | core | 同上 |
+| `ScanPolicy` | sqlx-common | 同上 |
+| `CsvExportPolicy` / `NdjsonExportPolicy` | sqlx-common | 同上 |
+| `PgExecutionPolicy` | sqlx | 同上 |
+| `MySqlExecutionPolicy` / `SqliteExecutionPolicy` | mysql / sqlite | facade 宏生成，同上（`with_timeout`） |
+
+字段保持 `pub` 可读、可直接赋值修改已有实例；`#[non_exhaustive]` 只禁止外部字面量构造，使 1.0 后新增配置字段可在 minor 版本完成。
+
+公开结构体的三分类合同：
+
+1. **配置面**（上表）：`#[non_exhaustive]` + builder，已完成。
+2. **结果/报告面**（`Page`、`CursorPage`、`BucketEntry`、`BucketResult`、`FacetResult`、`QueryObservation`、`SchemaValidationReport`、`QueryDiagnosticReport`、`ShapeCacheStats`、`DecodeError` 等引擎输出）：用户读取、不构造；1.0 前统一补 `#[non_exhaustive]`（门禁项），新增输出字段在 minor 版本完成。
+3. **宏产物元数据**（`EntityMeta`、`FieldMeta`、`OrderMeta`、`ProjectionField` 等）：由 derive 宏在同版本内构造，视为封闭内部合同；宏与 core 锁步发布，新增元数据字段不算破坏性变更，但下游手写这些结构体不受支持。
+
+## 附录 C：第三方类型泄漏清单与 SemVer 策略（2026-11-30）
+
+依据 `16-API-STABILITY.md` 第 3.3 节。公开 API 中出现的全部第三方类型及升级策略：
+
+| 第三方类型 | 出现位置 | 升级策略 |
+| --- | --- | --- |
+| `indexmap::IndexMap` | `pub type RowMap = IndexMap<String, RowValue>`（保序结果行是产品合同的一部分，迭代顺序稳定语义依赖它） | **保留别名，不做 newtype**。依赖升级跨 major 时按破坏性变更处理（0.x 于 minor 声明）；rowmap 的保序合同由测试钉住 |
+| `sqlx::Error` | `SearchError::Sql` / `PgSearchError::Sql` 变体字段；连接/池类型出现在 `connect`、`PgSiftQuery::new`、路由器与 `FromRow` bound | sqlx 跨 minor/major 升级一律按破坏性变更处理，CHANGELOG 单独声明；workspace 内 8 crate 同步升级，不混合版本 |
+| `tokio::io::AsyncWrite` | scan/export writer bound | tokio 跨 major 升级为破坏性变更；minor 内升级跟随 |
+| `chrono` 类型（`NaiveDateTime`/`DateTime<Utc>`） | feature `chrono` 的 `ScalarValue`/`RowValue`/`ValueType` 变体 | feature 文档声明：chrono major 升级为破坏性变更 |
+| `rust_decimal::Decimal` | feature `decimal` 的值变体 | 同上 |
+| `uuid::Uuid` | feature `uuid` 的值变体 | 同上 |
+| `serde_json::Value` | feature `json` 的值变体；`describe()` 输出格式 | 同上；describe 输出另受协议版本合同约束 |
+| `ipnet` / `postgres-types` 类型 | feature `postgres-types`/`postgres-search` 的 pg 专用变体 | 同上 |
+| `axum` / `actix-web` / `poem` 提取器类型 | 各 web feature 的 extractor impl | 框架 major 升级为破坏性变更；各 feature 独立演化 |
+| `metrics` facade 类型 | feature `metrics` 的 `MetricsObserver`（`Counter`/`Histogram` 不出现于公开签名，仅 recorder 交互） | metrics major 升级为破坏性变更 |
+
+原则：错误与值枚举已 `#[non_exhaustive]`，因此"新增 feature 门控的值变体"本身不是破坏性变更；但**升级已有变体所引用的第三方 crate 的 major 版本**一律视为破坏性变更。
+
+## 附录 D：重复类型与内部可见性决定（2026-11-30）
+
+- **`PoolRouteError` 双枚举是有意的**。`sqlx-common` 的版本只描述路由失败（后端无关）；`sqlx`（PostgreSQL）的版本额外携带 `Query(#[from] PgSearchError)`，因为路由器的 search 组合方法把查询错误一并返回。后端专属错误类型无法塞进后端无关的公共枚举，转换 `From<common::PoolRouteError>` 保留全部路由语义（未知未来变体 fail-closed 映射为拒绝）。MySQL/SQLite 便携后端直接使用公共枚举，它们的查询错误是共享的 `SearchError`。1.0 保持此结构，不再合并。
+- **`template_shape` 模块**：渲染模板形状是跨 crate 内部实现细节（`#[doc(hidden)]`/`__private` 合同约定，见第 2 节排除条款），不属于稳定面；公开渲染入口只暴露 `QueryShapeId` 指纹与 `RenderedQuery`/`RenderedPgQuery` 结果。
+- **封闭引擎枚举的穷举 match**（附录 A.2）有意保留为编译哨兵；`#[non_exhaustive]` 枚举的消费侧一律 fail-closed。
+- **`SearchError` 伞面命名**：`postgres` feature 启用时 `sift_query::SearchError` 是 `PgSearchError` 的别名（单一后端部署的便捷名）；便携后端的错误以 `MySqlSearchError`/`SqliteSearchError` 显式导出（均为共享 portable `SearchError`）。混合后端部署必须使用后端限定名，不依赖伞面别名。无冲突重复别名存在。

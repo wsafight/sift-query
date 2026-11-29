@@ -250,11 +250,10 @@ impl<B: Backend> PortableExecutor<B> {
         let rows = self.scan_map_stream(
             &query,
             scope,
-            ScanPolicy {
-                max_rows: policy.max_rows,
-                batch_size: policy.batch_size,
-                timeout: remaining.min(policy.timeout),
-            },
+            ScanPolicy::default()
+                .with_max_rows(policy.max_rows)
+                .with_batch_size(policy.batch_size)
+                .with_timeout(remaining.min(policy.timeout)),
         )?;
         export_csv_stream_until::<E, W>(
             policy,
@@ -299,11 +298,10 @@ impl<B: Backend> PortableExecutor<B> {
         let rows = self.scan_map_stream(
             &query,
             scope,
-            ScanPolicy {
-                max_rows: policy.max_rows,
-                batch_size: policy.batch_size,
-                timeout: remaining.min(policy.timeout),
-            },
+            ScanPolicy::default()
+                .with_max_rows(policy.max_rows)
+                .with_batch_size(policy.batch_size)
+                .with_timeout(remaining.min(policy.timeout)),
         )?;
         export_ndjson_stream_until::<E, W>(
             policy,

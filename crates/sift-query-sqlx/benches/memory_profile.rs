@@ -172,7 +172,12 @@ fn parse_plan_render_memory() {
             peak_before = peak_rss_bytes();
         }
     }
-    report("parse_plan_render", iterations, peak_before, peak_rss_bytes());
+    report(
+        "parse_plan_render",
+        iterations,
+        peak_before,
+        peak_rss_bytes(),
+    );
 }
 
 /// Churns a small template cache with high-cardinality query shapes. Growth
@@ -272,7 +277,12 @@ async fn csv_export_memory() {
             peak_before = peak_rss_bytes();
         }
     }
-    report("csv_export_204800_rows", iterations, peak_before, peak_rss_bytes());
+    report(
+        "csv_export_204800_rows",
+        iterations,
+        peak_before,
+        peak_rss_bytes(),
+    );
 }
 
 #[tokio::main(flavor = "current_thread")]

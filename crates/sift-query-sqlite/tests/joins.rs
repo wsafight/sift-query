@@ -46,10 +46,12 @@ async fn fixture() -> SqliteSiftQuery {
         .execute(&pool)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO orders (id, user_id, total) VALUES (1, 1, 100), (2, 1, 200), (3, 2, 50)")
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "INSERT INTO orders (id, user_id, total) VALUES (1, 1, 100), (2, 1, 200), (3, 2, 50)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     SqliteSiftQuery::new(pool)
 }
 
@@ -65,11 +67,7 @@ async fn joined_entity_filters_sorts_and_pages_across_tables() {
         .await
         .unwrap();
     assert_eq!(page.total_count, 2);
-    assert!(
-        page.data
-            .iter()
-            .all(|row| row.full_name.starts_with('A'))
-    );
+    assert!(page.data.iter().all(|row| row.full_name.starts_with('A')));
 
     // Filter by a column that only exists on the joined table.
     let query = search

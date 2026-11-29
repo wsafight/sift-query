@@ -19,6 +19,7 @@ mod renderer;
 mod router;
 mod scan;
 mod template;
+#[doc(hidden)]
 pub mod template_shape;
 pub mod web;
 
@@ -42,13 +43,13 @@ pub use executor::PortableExecutor;
 pub use export::{
     export_csv_stream, export_csv_stream_until, resolve_export_columns, write_csv_page,
 };
+#[cfg(feature = "metrics")]
+pub use metrics::MetricsObserver;
 pub use ndjson::{
     NdjsonExportDescriptor, NdjsonExportPolicy, export_ndjson_stream_until, write_ndjson_batch,
     write_ndjson_page,
 };
 pub use observe::{Observers, QueryObservation, QueryObserver};
-#[cfg(feature = "metrics")]
-pub use metrics::MetricsObserver;
 pub use page::{CursorPage, Page};
 pub use renderer::{
     Dialect, RenderError, RenderedQuery, Renderer, SummaryValue, summary_output_type,

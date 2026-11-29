@@ -70,8 +70,8 @@ pub(crate) fn has_attribute(attrs: &[Attribute], name: &str) -> bool {
 mod tests {
     use super::{has_attribute, has_sqlx_skip_or_default, reject_sqlx_rename_all, sqlx_rename};
     use quote::quote;
-    use syn::{Attribute, Field};
     use syn::parse::Parser;
+    use syn::{Attribute, Field};
 
     fn field_attrs(tokens: proc_macro2::TokenStream) -> Vec<Attribute> {
         let field: Field = Field::parse_named.parse2(tokens).expect("valid field");

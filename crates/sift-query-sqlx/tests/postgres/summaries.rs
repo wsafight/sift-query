@@ -41,10 +41,7 @@ async fn summary_options_reach_every_search_entry_point() -> Result<(), Box<dyn 
     let windowed = PgSiftQuery::with_policy(
         pool.clone(),
         QueryPolicy::default(),
-        PgExecutionPolicy {
-            count_strategy: CountStrategy::WindowWhenPossible,
-            ..PgExecutionPolicy::default()
-        },
+        PgExecutionPolicy::default().with_count_strategy(CountStrategy::WindowWhenPossible),
     )?;
     let windowed_page = windowed.search_with::<Wide>(&raw, &scope, &options).await?;
     assert_eq!(windowed_page.summaries.len(), 2);

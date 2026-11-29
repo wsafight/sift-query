@@ -88,11 +88,13 @@ mod tests {
 
     #[test]
     fn bool_or_flag_rejects_non_bool_literal() {
-        assert!(Parser::parse2(
-            |input: syn::parse::ParseStream<'_>| parse_bool_or_flag(input, true),
-            quote!(= "yes"),
-        )
-        .is_err());
+        assert!(
+            Parser::parse2(
+                |input: syn::parse::ParseStream<'_>| parse_bool_or_flag(input, true),
+                quote!(= "yes"),
+            )
+            .is_err()
+        );
     }
 
     #[test]

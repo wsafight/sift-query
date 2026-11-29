@@ -54,14 +54,14 @@ impl GroupExpr {
                 .get(&name)
                 .cloned()
                 .ok_or(ParamError::UndefinedGroup(name)),
-            Self::And(left, right) => Ok(PredicateArena::all([
+            Self::And(left, right) => PredicateArena::try_all([
                 left.into_arena(groups)?,
                 right.into_arena(groups)?,
-            ])),
-            Self::Or(left, right) => Ok(PredicateArena::any([
+            ]),
+            Self::Or(left, right) => PredicateArena::try_any([
                 left.into_arena(groups)?,
                 right.into_arena(groups)?,
-            ])),
+            ]),
         }
     }
 

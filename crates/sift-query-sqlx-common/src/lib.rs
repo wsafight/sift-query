@@ -8,6 +8,8 @@ mod enrichment;
 mod error;
 mod executor;
 mod export;
+mod export_macro;
+mod facade_macro;
 mod ndjson;
 mod observe;
 mod page;
@@ -15,6 +17,7 @@ mod renderer;
 mod router;
 mod scan;
 mod template;
+pub mod template_shape;
 pub mod web;
 
 pub use backend::Backend;

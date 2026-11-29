@@ -216,7 +216,7 @@ impl PgSiftQuery {
                 let mut transaction=executor.begin_rls_inner(&context,remaining.min(policy.timeout)).await?;
                 transaction.poisoned=true;
                 let deadline=transaction.deadline.min(deadline);
-                let connection=transaction.connection.as_mut().expect("active transaction");
+                let connection=transaction.connection.as_mut().ok_or_else(context_error)?;
                 let mut rows=sqlx::query_with(prepared.sql(),prepared.arguments).fetch(&mut **connection);
                 while let Some(row)=timeout_at(deadline,futures_util::TryStreamExt::try_next(&mut rows)).await.map_err(|_|PgSearchError::Timeout(TimeoutStage::Scan))?? {
                     let mut row=crate::postgres::decode::decode_map::<E>(&row,&plan)?;
@@ -295,13 +295,10 @@ impl PgRlsTransaction {
     {
         self.usable()?;
         self.poisoned = true;
+        let connection = self.connection.as_mut().ok_or_else(context_error)?;
         let result = timeout_at(
             self.deadline,
-            self.executor.search_on(
-                self.connection.as_mut().expect("active transaction"),
-                query,
-                scope,
-            ),
+            self.executor.search_on(connection, query, scope),
         )
         .await
         .map_err(|_| PgSearchError::Timeout(TimeoutStage::ListQuery))
@@ -316,13 +313,10 @@ impl PgRlsTransaction {
     ) -> Result<Page<RowMap>, PgSearchError> {
         self.usable()?;
         self.poisoned = true;
+        let connection = self.connection.as_mut().ok_or_else(context_error)?;
         let result = timeout_at(
             self.deadline,
-            self.executor.search_map_on(
-                self.connection.as_mut().expect("active transaction"),
-                query,
-                scope,
-            ),
+            self.executor.search_map_on(connection, query, scope),
         )
         .await
         .map_err(|_| PgSearchError::Timeout(TimeoutStage::ListQuery))
@@ -333,10 +327,10 @@ impl PgRlsTransaction {
     /// Explicit cleanup; failed transactions are discarded.
     pub async fn finish(mut self) -> Result<(), PgSearchError> {
         self.usable()?;
-        let connection = self.connection.as_mut().expect("active transaction");
+        let mut connection = self.connection.take().ok_or_else(context_error)?;
         timeout_at(
             self.deadline,
-            sqlx::query("ROLLBACK").execute(&mut **connection),
+            sqlx::query("ROLLBACK").execute(&mut *connection),
         )
         .await
         .map_err(|_| PgSearchError::Timeout(TimeoutStage::ListQuery))??;

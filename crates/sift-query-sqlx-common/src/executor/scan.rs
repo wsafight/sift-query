@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use async_stream::try_stream;
 use futures_util::TryStreamExt;
-use sift_query_core::{GroupScope, QueryInput, QueryPlan, QueryTarget, SearchEntity, ServerScope};
+use sift_query_core::{GroupScope, QueryInput, QueryTarget, SearchEntity, ServerScope};
 use sqlx::{AssertSqlSafe, Database, FromRow};
 use tokio::time::{Instant, timeout_at};
 
@@ -166,6 +166,3 @@ where
         )
     }
 }
-
-#[allow(dead_code)]
-fn _assert_plan<E: SearchEntity>(_: &QueryPlan<E>) {}

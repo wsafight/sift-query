@@ -4,16 +4,16 @@
 //! values from the current query plan. Request values are never retained in
 //! the cache.
 
-use std::any::TypeId;
 use std::sync::{Arc, OnceLock, RwLock};
 
 use sift_query_algorithm::BoundedLruMap;
 use sift_query_core::{
-    AggregateFn, CursorValue, EntityMeta, FieldId, NodeId, Operator, OrderBy, PagingMode,
-    PredicateArena, PredicateNode, QueryPlan, ScalarValue, SearchEntity, SearchOptions, ValueType,
+    CursorValue, FieldId, NodeId, Operator, PagingMode, PredicateArena, PredicateNode, QueryPlan,
+    ScalarValue, SearchEntity, SearchOptions,
 };
 
 use crate::renderer::like_pattern;
+use crate::template_shape::{TemplateArena as Arena, TemplateShapeKey};
 use crate::{Dialect, RenderError, RenderedQuery, Renderer};
 
 #[derive(Debug)]
@@ -39,161 +39,21 @@ enum Statement {
     Sum(FieldId),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-enum NodeShape {
-    Root(Option<NodeId>),
-    Condition(NodeId, FieldId, Operator, bool, usize, bool),
-    And(NodeId, usize),
-    Or(NodeId, usize),
-}
+type TemplateKey = TemplateShapeKey<(Dialect, Statement)>;
 
-/// Full structural identity for one renderer template. The SQL hash alone is
-/// insufficient because two entities can emit the same SQL while their node
-/// ids point at different bind values.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct TemplateKey {
+fn build_template_key<E: SearchEntity>(
     dialect: Dialect,
-    entity: TypeId,
-    meta: usize,
-    seed: u64,
-    target: u8,
-    statement: Statement,
-    distinct: bool,
-    projection: Vec<FieldId>,
-    aliases: Option<Vec<&'static str>>,
-    order: Vec<OrderBy>,
-    paging: u8,
-    cursor: Option<Vec<bool>>,
-    predicates: [Vec<NodeShape>; 4],
-    summaries: Vec<(FieldId, AggregateFn, ValueType)>,
-}
-
-impl TemplateKey {
-    fn new<E: SearchEntity>(
-        dialect: Dialect,
-        plan: &QueryPlan<E>,
-        request: &RenderRequest<'_, E>,
-    ) -> Result<Self, RenderError> {
-        let statement = match request {
-            RenderRequest::List => Statement::List,
-            RenderRequest::Count => Statement::Count,
-            RenderRequest::Cluster(_) => Statement::Cluster,
-            RenderRequest::Sum(field) => Statement::Sum(*field),
-        };
-        let (paging, cursor) = match &plan.paging.mode {
-            PagingMode::Page { .. } => (0, None),
-            PagingMode::Offset => (1, None),
-            PagingMode::Cursor(None) => (2, None),
-            PagingMode::Cursor(Some(cursor)) => (
-                3,
-                Some(
-                    cursor
-                        .values()
-                        .iter()
-                        .map(|value| matches!(value, CursorValue::Null))
-                        .collect(),
-                ),
-            ),
-        };
-        let summaries = match request {
-            RenderRequest::Cluster(Some(options)) => options
-                .requests()
-                .iter()
-                .map(|request| (request.field, request.function, request.input_type))
-                .collect(),
-            _ => Vec::new(),
-        };
-        Ok(Self {
-            dialect,
-            entity: TypeId::of::<E>(),
-            meta: std::ptr::from_ref::<EntityMeta>(plan.meta) as usize,
-            seed: plan.shape_fingerprint_seed(),
-            target: plan.target as u8,
-            statement,
-            distinct: plan.distinct,
-            projection: plan.projection.clone(),
-            aliases: plan.projection_aliases.clone(),
-            order: plan.order.clone(),
-            paging,
-            cursor,
-            predicates: [
-                arena_shape(&plan.server_predicate)?,
-                arena_shape(&plan.row_predicate)?,
-                arena_shape(&plan.server_group_predicate)?,
-                arena_shape(&plan.group_predicate)?,
-            ],
-            summaries,
-        })
-    }
-}
-
-fn arena_shape(arena: &PredicateArena) -> Result<Vec<NodeShape>, RenderError> {
-    let Some(root) = arena.root() else {
-        return Ok(Vec::new());
+    plan: &QueryPlan<E>,
+    request: &RenderRequest<'_, E>,
+) -> Result<TemplateKey, RenderError> {
+    let (statement, options) = match request {
+        RenderRequest::List => (Statement::List, None),
+        RenderRequest::Count => (Statement::Count, None),
+        RenderRequest::Cluster(options) => (Statement::Cluster, *options),
+        RenderRequest::Sum(field) => (Statement::Sum(*field), None),
     };
-    let mut shape = Vec::with_capacity(arena.nodes().len() + 1);
-    shape.push(NodeShape::Root(Some(root)));
-    shape_node(arena, root, &mut shape)?;
-    Ok(shape)
-}
-
-fn shape_node(
-    arena: &PredicateArena,
-    id: NodeId,
-    output: &mut Vec<NodeShape>,
-) -> Result<(), RenderError> {
-    match arena.node(id).ok_or_else(missing_node)? {
-        PredicateNode::Condition(condition) => output.push(NodeShape::Condition(
-            id,
-            condition.field,
-            condition.operator,
-            condition.ignore_case,
-            condition.values.len(),
-            !matches!(
-                condition.operator,
-                Operator::StartWith
-                    | Operator::EndWith
-                    | Operator::Contain
-                    | Operator::NotLike
-                    | Operator::OrLike
-            ) || condition
-                .values
-                .iter()
-                .all(|value| matches!(value, ScalarValue::Text(_))),
-        )),
-        PredicateNode::And(children) => {
-            output.push(NodeShape::And(id, children.len()));
-            for child in children {
-                shape_node(arena, *child, output)?;
-            }
-        }
-        PredicateNode::Or(children) => {
-            output.push(NodeShape::Or(id, children.len()));
-            for child in children {
-                shape_node(arena, *child, output)?;
-            }
-        }
-    }
-    Ok(())
-}
-
-#[derive(Debug, Clone, Copy)]
-enum Arena {
-    ServerRow,
-    UserRow,
-    ServerGroup,
-    UserGroup,
-}
-
-impl Arena {
-    fn get<E: SearchEntity>(self, plan: &QueryPlan<E>) -> &PredicateArena {
-        match self {
-            Self::ServerRow => &plan.server_predicate,
-            Self::UserRow => &plan.row_predicate,
-            Self::ServerGroup => &plan.server_group_predicate,
-            Self::UserGroup => &plan.group_predicate,
-        }
-    }
+    TemplateShapeKey::build((dialect, statement), plan, options, true)
+        .map_err(|reason| RenderError::InvalidCondition(reason.to_owned()))
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -436,7 +296,7 @@ where
     E: SearchEntity,
     F: FnOnce() -> Result<RenderedQuery, RenderError>,
 {
-    let Ok(key) = TemplateKey::new(renderer.dialect, plan, &request) else {
+    let Ok(key) = build_template_key(renderer.dialect, plan, &request) else {
         return render();
     };
     {

@@ -3,6 +3,7 @@
 mod connection;
 mod scan;
 mod search;
+mod search_map;
 
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -19,7 +20,7 @@ use tokio::time::Instant;
 
 use crate::{
     Backend, CsvColumn, CsvExportPolicy, ExportLimiter, Extensions, NdjsonExportPolicy, Observers,
-    Page, PageEnricher, QueryObserver, Renderer, RowMap, ScanPolicy, SearchError, SummaryValue,
+    PageEnricher, QueryObserver, Renderer, RowMap, ScanPolicy, SearchError, SummaryValue,
     TimeoutStage, default_scan_gates, export_csv_stream_until, export_ndjson_stream_until,
     resolve_export_columns, summary_output_type, validate_export_policy,
 };
@@ -368,6 +369,3 @@ pub(crate) fn decode_map<B: Backend, E: SearchEntity>(
     }
     Ok(output)
 }
-
-#[allow(dead_code)]
-pub(crate) fn _assert_page_type(_: Page<RowMap>) {}

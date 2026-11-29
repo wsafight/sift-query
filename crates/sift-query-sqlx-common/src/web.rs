@@ -128,6 +128,31 @@ impl From<SearchError> for WebError {
     }
 }
 
+/// Maps a backend-specific search error to a public, low-sensitivity HTTP
+/// classification. Implemented once per backend error enum so that
+/// [`public_error`] and [`public_error_diagnostic`] behave identically no
+/// matter which backend features are enabled.
+pub trait PublicErrorMapping {
+    fn public_error(&self) -> PublicError;
+    fn public_error_diagnostic(&self) -> ParamDiagnostic;
+}
+
+/// Classifies any backend search error as a public HTTP error.
+///
+/// This function is generic over the backend error type, so its signature is
+/// stable across feature combinations: enabling an additional backend never
+/// changes what it accepts.
+#[must_use]
+pub fn public_error<E: PublicErrorMapping>(error: &E) -> PublicError {
+    error.public_error()
+}
+
+/// Opt-in, low-sensitivity diagnostics for any backend search error.
+#[must_use]
+pub fn public_error_diagnostic<E: PublicErrorMapping>(error: &E) -> ParamDiagnostic {
+    error.public_error_diagnostic()
+}
+
 impl From<ParamError> for WebError {
     fn from(param_error: ParamError) -> Self {
         if param_error == ParamError::QueryTooLong {
@@ -147,39 +172,56 @@ impl PublicError {
     }
 }
 
-#[must_use]
-pub fn public_error(error: &SearchError) -> PublicError {
-    match error {
-        SearchError::Param(ParamError::QueryTooLong)
-        | SearchError::Plan(sift_query_core::PlanError::Param(ParamError::QueryTooLong)) => {
-            PublicError {
-                status: 413,
-                code: "query_too_long",
+impl PublicErrorMapping for SearchError {
+    fn public_error(&self) -> PublicError {
+        match self {
+            Self::Param(ParamError::QueryTooLong)
+            | Self::Plan(sift_query_core::PlanError::Param(ParamError::QueryTooLong)) => {
+                PublicError {
+                    status: 413,
+                    code: "query_too_long",
+                }
             }
-        }
-        SearchError::Param(_) | SearchError::Plan(sift_query_core::PlanError::Param(_)) => {
-            PublicError {
+            Self::Param(_) | Self::Plan(sift_query_core::PlanError::Param(_)) => PublicError {
                 status: 400,
                 code: "invalid_query",
+            },
+            Self::Timeout(_) | Self::Extension(crate::ExtensionError::LabelTimeout) => {
+                PublicError {
+                    status: 504,
+                    code: "query_timeout",
+                }
+            }
+            Self::ScanLimitExceeded { .. } => PublicError {
+                status: 413,
+                code: "scan_limit_exceeded",
+            },
+            Self::ScanQueueFull => PublicError {
+                status: 503,
+                code: "service_unavailable",
+            },
+            _ => PublicError {
+                status: 500,
+                code: "query_failed",
+            },
+        }
+    }
+
+    fn public_error_diagnostic(&self) -> ParamDiagnostic {
+        match self {
+            Self::Param(param) | Self::Plan(sift_query_core::PlanError::Param(param)) => {
+                param_diagnostic(param)
+            }
+            other => {
+                let public = other.public_error();
+                ParamDiagnostic {
+                    status: public.status,
+                    code: public.code,
+                    reason: public.code,
+                    field: None,
+                }
             }
         }
-        SearchError::Timeout(_)
-        | SearchError::Extension(crate::ExtensionError::LabelTimeout) => PublicError {
-            status: 504,
-            code: "query_timeout",
-        },
-        SearchError::ScanLimitExceeded { .. } => PublicError {
-            status: 413,
-            code: "scan_limit_exceeded",
-        },
-        SearchError::ScanQueueFull => PublicError {
-            status: 503,
-            code: "service_unavailable",
-        },
-        _ => PublicError {
-            status: 500,
-            code: "query_failed",
-        },
     }
 }
 
@@ -235,23 +277,6 @@ pub fn param_diagnostic(error: &ParamError) -> ParamDiagnostic {
         code: public.code,
         reason,
         field,
-    }
-}
-
-#[must_use]
-pub fn public_error_diagnostic(error: &SearchError) -> ParamDiagnostic {
-    match error {
-        SearchError::Param(param)
-        | SearchError::Plan(sift_query_core::PlanError::Param(param)) => param_diagnostic(param),
-        other => {
-            let public = public_error(other);
-            ParamDiagnostic {
-                status: public.status,
-                code: public.code,
-                reason: public.code,
-                field: None,
-            }
-        }
     }
 }
 

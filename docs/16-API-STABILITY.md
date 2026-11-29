@@ -12,7 +12,8 @@
 2. **非破坏性变更**包括：新增公开项；为 `#[non_exhaustive]` 枚举增加变体；放宽 trait bound；性能改进；bug 修复（除非修复改变了已文档化且被测试钉住的行为——此时按破坏性变更处理并进入 minor 的 breaking 小节）。
 3. **错误文本不是 API**。`Display` 输出可以自由改进；错误枚举的**变体结构和字段**是 API。测试必须匹配变体而非文本。
 4. **wire 协议是独立合同**。`RawParams` 参数语法、`describe()` JSON 格式（version 字段）、cursor token 格式属于跨语言合同，按独立版本演化：`describe` 格式变更必须递增 `version` 并保持旧版本可读至少一个 minor 周期。
-5. **MSRV 提升**允许在 minor 版本中进行，但每次最多跟随一个稳定的 Rust minor，且必须在 CHANGELOG 单独声明。CI 的 msrv job 是门禁。
+5. **feature 必须可加**。启用额外 feature（含后端组合）不得移除、重命名或改变任何已有公开项的含义与签名；umbrella 的共享 web 面通过 `PublicErrorMapping` trait 泛型化保证（0.2.x 修复：`public_error`/`public_error_diagnostic` 曾随 `postgres` feature 改变签名）。`crates/sift-query/tests/web_additivity.rs` 在 feature 矩阵下钉住此合同。
+6. **MSRV 提升**允许在 minor 版本中进行，但每次最多跟随一个稳定的 Rust minor，且必须在 CHANGELOG 单独声明。CI 的 msrv job 是门禁。
 
 ## 2. Crate 稳定层级
 

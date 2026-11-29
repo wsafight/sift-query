@@ -21,19 +21,23 @@ pub use sift_query_sqlx_common::{
     TypedPageEnricher, backend_capabilities,
 };
 
-#[cfg(all(
-    any(
-        feature = "mysql",
-        feature = "sqlite",
-        feature = "axum",
-        feature = "actix-web",
-        feature = "poem"
-    ),
-    not(feature = "postgres")
+// These web items are feature-additive: every backend maps its errors through
+// the shared `PublicErrorMapping` trait, so `public_error` and
+// `public_error_diagnostic` are generic and keep the same behavior no matter
+// which backend features are combined. The `web` module itself is the
+// framework-neutral common module; the PostgreSQL adapter re-exports the same
+// items, so module and flat paths never diverge.
+#[cfg(any(
+    feature = "postgres",
+    feature = "mysql",
+    feature = "sqlite",
+    feature = "axum",
+    feature = "actix-web",
+    feature = "poem"
 ))]
 pub use sift_query_sqlx_common::web::{
-    self, ParamDiagnostic, PublicError, QueryParams, SearchParamConfig, SearchParams, WebError,
-    param_diagnostic, public_error, public_error_diagnostic,
+    self, ParamDiagnostic, PublicError, PublicErrorMapping, QueryParams, SearchParamConfig,
+    SearchParams, WebError, param_diagnostic, public_error, public_error_diagnostic,
 };
 
 #[cfg(all(

@@ -91,6 +91,7 @@ async fn joined_entity_filters_sorts_and_pages_across_tables() {
         .await
         .unwrap();
     assert_eq!(page.total_count, 1);
+    assert_eq!(page.data[0].city, "London");
     assert_eq!(page.data[0].full_name, "Ada Lov");
 }
 

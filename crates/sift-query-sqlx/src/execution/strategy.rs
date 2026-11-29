@@ -15,6 +15,7 @@ use crate::execution::io::{
 use crate::{Page, PgSearchError, PgSiftQuery, RowMap, TimeoutStage};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ExecutionStrategy {
     #[default]
     SequentialBestEffort,
@@ -23,6 +24,7 @@ pub enum ExecutionStrategy {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SnapshotIsolation {
     #[default]
     RepeatableRead,
@@ -30,6 +32,7 @@ pub enum SnapshotIsolation {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CountStrategy {
     #[default]
     Separate,

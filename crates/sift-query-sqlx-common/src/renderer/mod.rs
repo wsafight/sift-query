@@ -21,6 +21,7 @@ pub(crate) use predicate::{custom_placeholder_indices, like_pattern};
 use crate::template::{RenderRequest, render_cached};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Dialect {
     MySql,
     Sqlite,
@@ -52,6 +53,7 @@ pub struct SummaryValue {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum RenderError {
     #[error("query plan references unknown field {0}")]
     UnknownField(u16),

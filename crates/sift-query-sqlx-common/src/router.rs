@@ -6,6 +6,7 @@ use std::sync::Arc;
 use sift_query_core::{EntityMeta, SearchEntity};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum PoolRouteError {
     #[error("invalid pool name")]
     InvalidName,

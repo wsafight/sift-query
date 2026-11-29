@@ -3,6 +3,7 @@ use std::marker::PhantomData;
 use crate::{FieldId, FieldRef, IntoScalarValue, ParamError, ScalarValue, SearchEntity};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TimeBucketUnit {
     Hour,
     Day,
@@ -163,6 +164,7 @@ impl<E: SearchEntity> NumericBucketRequest<E> {
 }
 
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum BucketRequest<E: SearchEntity> {
     Time(TimeBucketRequest<E>),
     Numeric(NumericBucketRequest<E>),

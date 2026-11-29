@@ -122,6 +122,12 @@ impl PgRenderer {
                 )
                 .expect("writing to String cannot fail");
             }
+            // Future bucket kinds are unsupported by this renderer; fail closed.
+            _ => {
+                return Err(RenderError::InvalidCondition(
+                    "unsupported bucket request kind".to_owned(),
+                ));
+            }
         }
         render_filters(plan, &mut state, &mut sql, false)?;
         match request {
@@ -134,6 +140,8 @@ impl PgRenderer {
                 )
                 .expect("writing to String cannot fail");
             }
+            // Rejected above; unreachable for any input that passed validation.
+            _ => unreachable!("unsupported bucket kinds are rejected before grouping"),
         }
         Ok(state.finish(sql, plan.shape_fingerprint_seed()))
     }

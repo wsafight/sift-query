@@ -9,6 +9,7 @@ use sqlx::postgres::PgPool;
 use crate::{Page, PgSearchError, PgSiftQuery, RowMap};
 
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum PoolRouteError {
     #[error("no PostgreSQL pool is registered for entity {0}")]
     MissingEntity(&'static str),
@@ -32,6 +33,9 @@ impl From<CommonPoolRouteError> for PoolRouteError {
             CommonPoolRouteError::MissingPool(name) => Self::MissingPool(name),
             CommonPoolRouteError::MissingEntity(entity) => Self::MissingEntity(entity),
             CommonPoolRouteError::Rejected(_) => Self::Rejected("pool selection rejected"),
+            // Future portable variants have no richer local mapping; fail closed.
+            #[allow(clippy::match_same_arms)]
+            _ => Self::Rejected("pool selection rejected"),
         }
     }
 }

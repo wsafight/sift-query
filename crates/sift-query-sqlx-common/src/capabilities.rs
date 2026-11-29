@@ -5,6 +5,7 @@
 //! deployment checks before accepting traffic.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum BackendKind {
     PostgreSql,
     MySql,

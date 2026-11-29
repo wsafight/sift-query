@@ -953,3 +953,40 @@ PostgreSQL 还提供以下运维和分析入口：
 - `facets::<E>()` / `search_map_with_facets::<E>()`：执行受限 Facet，返回 top-N 桶与 `other_count`；`FacetRequest::excluding_self_filter()` 可排除当前 Facet 字段的用户条件，同时保留 ServerScope。
 
 这些分析 API 不接受客户端 SQL。Facet convenience API 会先执行列表再执行 Facet；需要列表与 Facet 共享快照时，在调用方开启外部只读事务并使用 `search_map_with_facets_on`。
+
+## 附录 A：公开枚举穷尽性审计（2026-11-29）
+
+依据 `16-API-STABILITY.md` 第 3.1 节完成的逐枚举决定。`#[non_exhaustive]` 表示 1.0 后可在 minor 版本中新增变体；**封闭**表示新增变体一律按破坏性变更处理。
+
+### A.1 `#[non_exhaustive]`（允许 minor 增长）
+
+| 枚举 | crate | 决定理由 |
+| --- | --- | --- |
+| `ParamError` / `ConfigError` / `PlanError` | core | 错误分类是增长面；新增失败原因不得破坏下游 match |
+| `ScalarValue` / `RowValue` | core | 列类型系统是产品的核心增长轴 |
+| `ValueType` | core | 随 ScalarValue 同步增长 |
+| `Operator` | core | 新运算符属于可加的协议扩展（协议语法独立钉扎） |
+| `TimeBucketUnit` / `BucketRequest` | core | 分桶语义是增长面 |
+| `SearchError` / `TimeoutStage` | sqlx-common | 错误分类，同上 |
+| `Dialect` | sqlx-common | 便携渲染层预期新增方言 |
+| `BackendKind` | sqlx-common | 能力描述随新后端增长 |
+| `RenderError` / `PoolRouteError`（common） | sqlx-common | 错误分类，同上 |
+| `ExtensionError` | sqlx-common | 错误分类，同上 |
+| `PgSearchError` / `PoolRouteError`（pg） | sqlx | 错误分类，同上 |
+| `ExecutionStrategy` / `SnapshotIsolation` / `CountStrategy` | sqlx | 执行策略是 minor 增长面 |
+| `SchemaValidationTarget` | sqlx | 校验目标随能力增长 |
+| `RenderError`（pg 转导） | sqlx | 错误分类，同上 |
+
+### A.2 封闭集合（新增变体 = 破坏性变更）
+
+| 枚举 | crate | 封闭理由 |
+| --- | --- | --- |
+| `FieldKind` | core | 求值阶段分类学（row/group/aggregate/filter-only）；新增种类改变全部求值语义，绝不属于可加变更 |
+| `Projection` / `PagingMode` / `QueryTarget` | core | wire 协议与计划结构形状，由协议合同钉扎 |
+| `PredicateNode` | core | 协议 AST 形状；新增节点类型必须升协议版本 |
+| `AggregateFn` | core | 聚合语义集；已提供 `Custom` 逃生舱用于服务端声明的扩展 |
+
+### A.3 消费侧约束
+
+- 对 `#[non_exhaustive]` 枚举的下游/内部 match 必须 fail-closed：渲染器对未知 `BucketRequest` 种类返回 `RenderError::InvalidCondition` 而非静默忽略；便携 `PoolRouteError` 到后端错误的转换对未知变体映射为拒绝语义。
+- 封闭枚举的引擎内穷举 match 是有意的编译哨兵：新增变体时编译器强制审计每一处渲染/求值点，这正是封闭集合的价值。

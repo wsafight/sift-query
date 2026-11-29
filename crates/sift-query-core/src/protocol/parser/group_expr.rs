@@ -5,38 +5,38 @@ use crate::{ParamError, PredicateArena};
 
 pub(super) fn parse_group_expression(
     expression: &str,
-    groups: &BTreeMap<String, PredicateArena>,
+    groups: &BTreeMap<&str, PredicateArena>,
     max_depth: usize,
     max_nodes: usize,
 ) -> Result<PredicateArena, ParamError> {
     let parsed = GroupExprParser::new(expression, max_depth, max_nodes).parse()?;
     let mut referenced = BTreeSet::new();
     parsed.names(&mut referenced);
-    for name in &referenced {
+    for &name in &referenced {
         if !groups.contains_key(name) {
-            return Err(ParamError::UndefinedGroup(name.clone()));
+            return Err(ParamError::UndefinedGroup(name.to_owned()));
         }
     }
-    for name in groups.keys() {
+    for &name in groups.keys() {
         if !referenced.contains(name) {
-            return Err(ParamError::UnusedGroup(name.clone()));
+            return Err(ParamError::UnusedGroup(name.to_owned()));
         }
     }
     parsed.simplify().into_arena(groups)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum GroupExpr {
-    Name(String),
+enum GroupExpr<'input> {
+    Name(&'input str),
     And(Box<Self>, Box<Self>),
     Or(Box<Self>, Box<Self>),
 }
 
-impl GroupExpr {
-    fn names(&self, output: &mut BTreeSet<String>) {
+impl<'input> GroupExpr<'input> {
+    fn names(&self, output: &mut BTreeSet<&'input str>) {
         match self {
             Self::Name(name) => {
-                output.insert(name.clone());
+                output.insert(name);
             }
             Self::And(left, right) | Self::Or(left, right) => {
                 left.names(output);
@@ -47,21 +47,19 @@ impl GroupExpr {
 
     fn into_arena(
         self,
-        groups: &BTreeMap<String, PredicateArena>,
+        groups: &BTreeMap<&str, PredicateArena>,
     ) -> Result<PredicateArena, ParamError> {
         match self {
             Self::Name(name) => groups
-                .get(&name)
+                .get(name)
                 .cloned()
-                .ok_or(ParamError::UndefinedGroup(name)),
-            Self::And(left, right) => PredicateArena::try_all([
-                left.into_arena(groups)?,
-                right.into_arena(groups)?,
-            ]),
-            Self::Or(left, right) => PredicateArena::try_any([
-                left.into_arena(groups)?,
-                right.into_arena(groups)?,
-            ]),
+                .ok_or_else(|| ParamError::UndefinedGroup(name.to_owned())),
+            Self::And(left, right) => {
+                PredicateArena::try_all([left.into_arena(groups)?, right.into_arena(groups)?])
+            }
+            Self::Or(left, right) => {
+                PredicateArena::try_any([left.into_arena(groups)?, right.into_arena(groups)?])
+            }
         }
     }
 
@@ -98,7 +96,7 @@ impl GroupExpr {
     }
 }
 
-fn contains_and_term(expression: &GroupExpr, needle: &GroupExpr) -> bool {
+fn contains_and_term(expression: &GroupExpr<'_>, needle: &GroupExpr<'_>) -> bool {
     match expression {
         GroupExpr::And(left, right) => {
             left.as_ref() == needle
@@ -110,7 +108,7 @@ fn contains_and_term(expression: &GroupExpr, needle: &GroupExpr) -> bool {
     }
 }
 
-fn contains_or_term(expression: &GroupExpr, needle: &GroupExpr) -> bool {
+fn contains_or_term(expression: &GroupExpr<'_>, needle: &GroupExpr<'_>) -> bool {
     match expression {
         GroupExpr::Or(left, right) => {
             left.as_ref() == needle
@@ -141,7 +139,7 @@ impl<'input> GroupExprParser<'input> {
         }
     }
 
-    fn parse(mut self) -> Result<GroupExpr, ParamError> {
+    fn parse(mut self) -> Result<GroupExpr<'input>, ParamError> {
         if self.input.is_empty() {
             return Err(ParamError::InvalidGroupExpr("empty expression".to_owned()));
         }
@@ -156,7 +154,7 @@ impl<'input> GroupExprParser<'input> {
         Ok(expression)
     }
 
-    fn parse_or(&mut self, depth: usize) -> Result<GroupExpr, ParamError> {
+    fn parse_or(&mut self, depth: usize) -> Result<GroupExpr<'input>, ParamError> {
         let mut left = self.parse_and(depth)?;
         loop {
             self.skip_whitespace();
@@ -170,7 +168,7 @@ impl<'input> GroupExprParser<'input> {
         Ok(left)
     }
 
-    fn parse_and(&mut self, depth: usize) -> Result<GroupExpr, ParamError> {
+    fn parse_and(&mut self, depth: usize) -> Result<GroupExpr<'input>, ParamError> {
         let mut left = self.parse_primary(depth)?;
         loop {
             self.skip_whitespace();
@@ -184,7 +182,7 @@ impl<'input> GroupExprParser<'input> {
         Ok(left)
     }
 
-    fn parse_primary(&mut self, depth: usize) -> Result<GroupExpr, ParamError> {
+    fn parse_primary(&mut self, depth: usize) -> Result<GroupExpr<'input>, ParamError> {
         if depth > self.max_depth {
             return Err(ParamError::TooComplex("gexpr depth"));
         }
@@ -222,7 +220,7 @@ impl<'input> GroupExprParser<'input> {
             )));
         }
         self.bump_node()?;
-        Ok(GroupExpr::Name(name.to_owned()))
+        Ok(GroupExpr::Name(name))
     }
 
     fn bump_node(&mut self) -> Result<(), ParamError> {

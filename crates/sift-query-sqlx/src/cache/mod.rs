@@ -81,7 +81,7 @@ impl QueryShapeCache {
                 .state
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(CacheEntry::Sql(sql)) = state.entries.peek(&key)
+            if let Some(CacheEntry::Sql(sql)) = state.entries.touch(&key)
                 && sql.as_ref() == query.sql.as_ref()
             {
                 query.sql = Arc::clone(sql);
@@ -163,7 +163,7 @@ impl QueryShapeCache {
                 .state
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(CacheEntry::Template(template)) = state.entries.peek(&key) {
+            if let Some(CacheEntry::Template(template)) = state.entries.touch(&key) {
                 let template = Arc::clone(template);
                 increment_hits(&state.hits);
                 drop(state);
@@ -221,4 +221,42 @@ fn increment_hits(hits: &AtomicU64) {
     let _ = hits.try_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
         Some(count.saturating_add(1))
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rendered(shape: u64, sql: &str) -> RenderedPgQuery {
+        RenderedPgQuery {
+            sql: Arc::from(sql),
+            binds: Vec::new(),
+            shape_id: QueryShapeId(shape),
+        }
+    }
+
+    #[test]
+    fn shape_cache_retains_hot_entry_on_shared_read_hits() {
+        let cache = QueryShapeCache::new(2).unwrap();
+        let (hot, hit) = cache.intern(rendered(1, "SELECT 1"));
+        assert!(!hit);
+        let (_, hit) = cache.intern(rendered(2, "SELECT 2"));
+        assert!(!hit);
+
+        // Shared-read hit marks shape 1 as hot.
+        let (again, hit) = cache.intern(rendered(1, "SELECT 1"));
+        assert!(hit);
+        assert!(Arc::ptr_eq(&hot.sql, &again.sql));
+
+        // Inserting shape 3 evicts cold shape 2 instead of hot shape 1.
+        let (_, hit) = cache.intern(rendered(3, "SELECT 3"));
+        assert!(!hit);
+
+        let (still_hot, hit) = cache.intern(rendered(1, "SELECT 1"));
+        assert!(hit);
+        assert!(Arc::ptr_eq(&hot.sql, &still_hot.sql));
+
+        let (_, hit) = cache.intern(rendered(2, "SELECT 2"));
+        assert!(!hit);
+    }
 }

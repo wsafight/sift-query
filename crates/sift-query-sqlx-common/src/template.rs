@@ -138,7 +138,7 @@ impl Template {
             ));
         }
         Ok(Self {
-            sql: Arc::from(rendered.sql.as_str()),
+            sql: Arc::clone(&rendered.sql),
             shape_id: rendered.shape_id,
             steps,
         })
@@ -210,7 +210,7 @@ impl Template {
             binds.push(value);
         }
         Ok(RenderedQuery {
-            sql: self.sql.to_string(),
+            sql: Arc::clone(&self.sql),
             shape_id: self.shape_id,
             binds,
         })
@@ -308,7 +308,7 @@ where
         let state = cache()
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(template) = state.peek(&key).cloned() {
+        if let Some(template) = state.touch(&key).cloned() {
             drop(state);
             return template.bind(plan);
         }

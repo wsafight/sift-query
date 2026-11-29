@@ -2,6 +2,9 @@ use crate::ParamError;
 
 pub(super) fn decode_component(input: &str) -> Result<String, ParamError> {
     let bytes = input.as_bytes();
+    if !bytes.contains(&b'%') && !bytes.contains(&b'+') {
+        return Ok(input.to_owned());
+    }
     let mut output = Vec::with_capacity(bytes.len());
     let mut index = 0usize;
     while index < bytes.len() {
@@ -59,5 +62,24 @@ const fn hex(byte: u8) -> Option<u8> {
         b'a'..=b'f' => Some(byte - b'a' + 10),
         b'A'..=b'F' => Some(byte - b'A' + 10),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode_component;
+    use crate::ParamError;
+
+    #[test]
+    fn decode_component_handles_plain_and_encoded_inputs() {
+        assert_eq!(
+            decode_component("plain_value-123").unwrap(),
+            "plain_value-123"
+        );
+        assert_eq!(decode_component("中文参数").unwrap(), "中文参数");
+        assert_eq!(decode_component("hello+world%21").unwrap(), "hello world!");
+        assert_eq!(decode_component("%E4%B8%AD%E6%96%87").unwrap(), "中文");
+        assert_eq!(decode_component("%2"), Err(ParamError::InvalidEncoding));
+        assert_eq!(decode_component("%ZZ"), Err(ParamError::InvalidEncoding));
     }
 }

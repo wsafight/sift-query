@@ -44,7 +44,9 @@ impl NdjsonExportDescriptor {
         let filename = filename.into();
         let has_valid_ext = std::path::Path::new(&filename)
             .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("ndjson") || ext.eq_ignore_ascii_case("jsonl"));
+            .is_some_and(|ext| {
+                ext.eq_ignore_ascii_case("ndjson") || ext.eq_ignore_ascii_case("jsonl")
+            });
         if filename.is_empty()
             || filename.len() > 128
             || filename.contains(['/', '\\', '\r', '\n', '"'])
@@ -61,23 +63,34 @@ impl NdjsonExportDescriptor {
     }
 }
 
-/// Writes a batch of rows as newline-delimited JSON objects.
+/// Writes a batch of rows as newline-delimited JSON objects using bounded
+/// output chunks so wide rows do not accumulate unbounded in-memory buffers.
 pub async fn write_ndjson_batch<W>(writer: &mut W, rows: &[RowMap]) -> Result<u32, SearchError>
 where
     W: AsyncWrite + Unpin,
 {
+    const MAX_BUFFER_BYTES: usize = 64 * 1024;
     if rows.is_empty() {
         return Ok(0);
     }
-    let mut buffer = String::with_capacity(rows.len().saturating_mul(64));
+    let mut buffer = String::with_capacity(rows.len().saturating_mul(64).min(MAX_BUFFER_BYTES));
     for row in rows {
         write_row_json(&mut buffer, row);
         buffer.push('\n');
+        if buffer.len() >= MAX_BUFFER_BYTES {
+            writer
+                .write_all(buffer.as_bytes())
+                .await
+                .map_err(SearchError::ExportIo)?;
+            buffer.clear();
+        }
     }
-    writer
-        .write_all(buffer.as_bytes())
-        .await
-        .map_err(SearchError::ExportIo)?;
+    if !buffer.is_empty() {
+        writer
+            .write_all(buffer.as_bytes())
+            .await
+            .map_err(SearchError::ExportIo)?;
+    }
     u32::try_from(rows.len()).map_err(|_| SearchError::ScanLimitExceeded { max_rows: u32::MAX })
 }
 
@@ -137,7 +150,10 @@ where
                     count += write_enriched_batch::<E, W>(
                         extensions,
                         writer,
-                        std::mem::replace(&mut batch, Vec::with_capacity(policy.batch_size as usize)),
+                        std::mem::replace(
+                            &mut batch,
+                            Vec::with_capacity(policy.batch_size as usize),
+                        ),
                     )
                     .await?;
                 }
@@ -320,7 +336,10 @@ mod tests {
     fn descriptor_validates_safe_ndjson_filenames() {
         let ok = NdjsonExportDescriptor::new("users.ndjson").unwrap();
         assert_eq!(ok.content_type, "application/x-ndjson; charset=utf-8");
-        assert_eq!(ok.content_disposition, "attachment; filename=\"users.ndjson\"");
+        assert_eq!(
+            ok.content_disposition,
+            "attachment; filename=\"users.ndjson\""
+        );
         assert!(NdjsonExportDescriptor::new("events.jsonl").is_ok());
         assert!(NdjsonExportDescriptor::new("../bad.ndjson").is_err());
         assert!(NdjsonExportDescriptor::new("users.csv").is_err());
@@ -339,5 +358,65 @@ mod tests {
             String::from_utf8(out).unwrap(),
             "{\"id\":7,\"name\":\"a\\\"b\\\\c\\n\",\"note\":null}\n"
         );
+    }
+
+    #[tokio::test]
+    async fn ndjson_batch_flushes_in_bounded_chunks() {
+        use std::pin::Pin;
+        use std::task::{Context, Poll};
+
+        struct CountingWriter {
+            buf: Vec<u8>,
+            writes: usize,
+        }
+
+        impl AsyncWrite for CountingWriter {
+            fn poll_write(
+                mut self: Pin<&mut Self>,
+                _cx: &mut Context<'_>,
+                data: &[u8],
+            ) -> Poll<std::io::Result<usize>> {
+                self.writes += 1;
+                self.buf.extend_from_slice(data);
+                Poll::Ready(Ok(data.len()))
+            }
+
+            fn poll_flush(
+                self: Pin<&mut Self>,
+                _cx: &mut Context<'_>,
+            ) -> Poll<std::io::Result<()>> {
+                Poll::Ready(Ok(()))
+            }
+
+            fn poll_shutdown(
+                self: Pin<&mut Self>,
+                _cx: &mut Context<'_>,
+            ) -> Poll<std::io::Result<()>> {
+                Poll::Ready(Ok(()))
+            }
+        }
+
+        let payload = "x".repeat(4096);
+        let rows: Vec<RowMap> = (0..40)
+            .map(|i| {
+                let mut row = RowMap::new();
+                row.insert("id".to_owned(), RowValue::I64(i));
+                row.insert("payload".to_owned(), RowValue::Text(payload.clone()));
+                row
+            })
+            .collect();
+        let mut writer = CountingWriter {
+            buf: Vec::new(),
+            writes: 0,
+        };
+        let written = write_ndjson_batch(&mut writer, &rows).await.unwrap();
+        assert_eq!(written, 40);
+        assert!(
+            writer.writes >= 2,
+            "expected chunked writes for >64 KiB batch, got {}",
+            writer.writes
+        );
+        let text = String::from_utf8(writer.buf).unwrap();
+        assert_eq!(text.lines().count(), 40);
     }
 }

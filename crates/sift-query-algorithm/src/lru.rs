@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::hash::Hash;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InvalidCapacity;
@@ -31,6 +32,7 @@ struct Entry<K, V> {
     value: V,
     previous: Option<usize>,
     next: Option<usize>,
+    accessed: AtomicBool,
 }
 
 impl<K, V> BoundedLruMap<K, V>
@@ -61,6 +63,17 @@ where
     pub fn peek(&self, key: &K) -> Option<&V> {
         let index = *self.entries.get(key)?;
         Some(&self.entry(index).value)
+    }
+
+    /// Reads an entry under a shared reference and marks it as recently used
+    /// for second-chance eviction without requiring a mutable borrow.
+    pub fn touch(&self, key: &K) -> Option<&V> {
+        let index = *self.entries.get(key)?;
+        let entry = self.entry(index);
+        if !entry.accessed.load(Ordering::Relaxed) {
+            entry.accessed.store(true, Ordering::Relaxed);
+        }
+        Some(&entry.value)
     }
 
     /// Checks validity before promotion with one hash lookup on live hits.
@@ -101,7 +114,7 @@ where
 
         let evicted = self.entries.len() == self.capacity;
         let index = if evicted {
-            let index = self.head.expect("full LRU has a head");
+            let index = self.evict_clock();
             self.detach(index);
             let old = self.nodes[index].take().expect("LRU index is occupied");
             self.entries.remove(&old.key);
@@ -118,9 +131,21 @@ where
             value,
             previous: None,
             next: None,
+            accessed: AtomicBool::new(false),
         });
         self.append(index);
         evicted
+    }
+
+    fn evict_clock(&mut self) -> usize {
+        loop {
+            let head = self.head.expect("full LRU has a head");
+            if self.entry(head).accessed.swap(false, Ordering::Relaxed) {
+                self.promote(head);
+            } else {
+                return head;
+            }
+        }
     }
 
     fn entry(&self, index: usize) -> &Entry<K, V> {
@@ -158,6 +183,7 @@ where
     }
 
     fn promote(&mut self, index: usize) {
+        *self.entry_mut(index).accessed.get_mut() = false;
         if self.tail != Some(index) {
             self.detach(index);
             self.append(index);
@@ -207,5 +233,31 @@ mod tests {
         cache.clear();
         assert!(cache.nodes.is_empty());
         assert_eq!(cache.free, []);
+    }
+
+    #[test]
+    fn touch_marks_entry_hot_for_second_chance_eviction() {
+        let mut cache = BoundedLruMap::new(3).unwrap();
+        cache.insert(1, "one");
+        cache.insert(2, "two");
+        cache.insert(3, "three");
+
+        // Shared-ref touch marks key 1 as recently used without needing &mut self.
+        assert_eq!(cache.touch(&1), Some(&"one"));
+
+        // Eviction skips hot key 1 (giving it a second chance) and evicts cold key 2.
+        assert!(cache.insert(4, "four"));
+        assert_eq!(cache.peek(&1), Some(&"one"));
+        assert_eq!(cache.peek(&2), None);
+        assert_eq!(cache.peek(&3), Some(&"three"));
+        assert_eq!(cache.peek(&4), Some(&"four"));
+
+        // Capacity 1 terminates cleanly even when the sole entry was touched.
+        let mut single = BoundedLruMap::new(1).unwrap();
+        single.insert("a", 1);
+        assert_eq!(single.touch(&"a"), Some(&1));
+        assert!(single.insert("b", 2));
+        assert_eq!(single.peek(&"a"), None);
+        assert_eq!(single.peek(&"b"), Some(&2));
     }
 }

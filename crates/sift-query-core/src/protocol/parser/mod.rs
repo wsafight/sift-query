@@ -118,7 +118,7 @@ impl<'policy> ParamParser<'policy> {
         let mut logical_values = BoundedCounter::new(limits.max_logical_values);
         let mut bind_slots = 0usize;
         let mut root_conditions = Vec::new();
-        let mut grouped_conditions: BTreeMap<String, Vec<Condition>> = BTreeMap::new();
+        let mut grouped_conditions: BTreeMap<&'a str, Vec<Condition>> = BTreeMap::new();
         for (key, accumulator) in accumulators {
             let condition =
                 accumulator.finish::<E>(limits.max_values_per_condition, self.policy)?;
@@ -141,10 +141,7 @@ impl<'policy> ParamParser<'policy> {
                 return Err(ParamError::TooComplex("database bind slot count"));
             }
             match key.group {
-                Some(group) => grouped_conditions
-                    .entry(group.to_owned())
-                    .or_default()
-                    .push(condition),
+                Some(group) => grouped_conditions.entry(group).or_default().push(condition),
                 None => root_conditions.push(condition),
             }
         }
@@ -298,4 +295,3 @@ impl Controls {
         Ok(true)
     }
 }
-

@@ -327,6 +327,10 @@ fn render_sum_works_across_dialects_and_cache_hits() {
         let first = renderer.render_sum(&first_plan, UserFields::ID.id()).unwrap();
         let second = renderer.render_sum(&second_plan, UserFields::ID.id()).unwrap();
         assert_eq!(first.sql, second.sql);
+        assert!(
+            std::sync::Arc::ptr_eq(&first.sql, &second.sql),
+            "cached template hits should reuse the Arc<str> SQL buffer"
+        );
         assert!(first.sql.contains("SUM("), "{}", first.sql);
         assert_eq!(first.binds, vec![ScalarValue::I64(10)]);
         assert_eq!(second.binds, vec![ScalarValue::I64(20)]);

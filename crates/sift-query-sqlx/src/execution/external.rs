@@ -67,6 +67,7 @@ impl PgSiftQuery {
         .await
     }
 
+    #[cfg(feature = "rls")]
     pub(crate) async fn search_plan_on<E>(
         &self,
         connection: &mut PgConnection,

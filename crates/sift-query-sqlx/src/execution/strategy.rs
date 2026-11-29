@@ -1,3 +1,5 @@
+use std::future::Future;
+
 use sift_query_core::{QueryPlan, SearchEntity, SearchOptions};
 use sqlx::FromRow;
 use sqlx::Postgres;
@@ -7,8 +9,8 @@ use tokio::time::{Instant, timeout_at};
 
 use crate::execution::io::{
     PreparedPgQuery, close_hard, configure_local_statement_timeout, configure_statement_timeout,
-    execute_cluster_raw, execute_maps_raw, execute_typed_raw, fetch_cluster, fetch_maps,
-    fetch_typed, finish_statement, finish_statement_err, map_sql_error,
+    execute_cluster_raw, execute_maps_raw, execute_typed_raw, fetch_cluster, finish_statement_err,
+    map_sql_error,
 };
 use crate::{Page, PgSearchError, PgSiftQuery, RowMap, TimeoutStage};
 
@@ -46,124 +48,22 @@ impl PgSiftQuery {
         E: SearchEntity,
         R: Send + Unpin + for<'row> FromRow<'row, PgRow>,
     {
-        match self.execution.strategy {
-            ExecutionStrategy::SequentialBestEffort => {
-                let connection = self.acquire(deadline).await?;
-                let connection =
-                    configure_statement_timeout(connection, deadline, TimeoutStage::ListQuery)
+        self.execute_pair(
+            list,
+            cluster,
+            options,
+            deadline,
+            |connection, rendered, deadline| async move {
+                let (connection, result) =
+                    execute_typed_raw::<R>(connection, rendered, deadline, TimeoutStage::ListQuery)
                         .await?;
-                let (connection, data) = match list {
-                    Some(rendered) => {
-                        let (connection, result) = execute_typed_raw::<R>(
-                            connection,
-                            rendered,
-                            deadline,
-                            TimeoutStage::ListQuery,
-                        )
-                        .await?;
-                        match result {
-                            Ok(rows) => (connection, rows),
-                            Err(error) => {
-                                finish_statement::<()>(
-                                    connection,
-                                    Err(error),
-                                    TimeoutStage::ListQuery,
-                                )
-                                .await?;
-                                unreachable!()
-                            }
-                        }
-                    }
-                    None => (connection, Vec::new()),
-                };
-                let (connection, cluster_result) =
-                    execute_cluster_raw(connection, cluster, options, E::META, deadline).await?;
-                let (_, (total_count, summaries)) =
-                    finish_statement_err(connection, cluster_result, TimeoutStage::ClusterQuery)
-                        .await?;
-                Ok(Page {
-                    data,
-                    total_count,
-                    summaries,
-                    next_cursor: None,
-                })
-            }
-            ExecutionStrategy::ParallelBestEffort if list.is_some() => {
-                let permit = timeout_at(deadline, self.parallel_gate.acquire())
-                    .await
-                    .map_err(|_| PgSearchError::Timeout(TimeoutStage::PoolAcquire))?
-                    .map_err(|_| PgSearchError::ParallelGateClosed)?;
-                let list = list.expect("checked above");
-                let list_future = async {
-                    let connection = self.acquire(deadline).await?;
-                    fetch_typed::<R>(connection, list, deadline, TimeoutStage::ListQuery).await
-                };
-                let cluster_future = async {
-                    let connection = self.acquire(deadline).await?;
-                    fetch_cluster(connection, cluster, options, E::META, deadline).await
-                };
-                let (list_result, cluster_result) =
-                    futures_util::future::join(list_future, cluster_future).await;
-                drop(permit);
-                let (_, data) = list_result?;
-                let (_, (total_count, summaries)) = cluster_result?;
-                Ok(Page {
-                    data,
-                    total_count,
-                    summaries,
-                    next_cursor: None,
-                })
-            }
-            ExecutionStrategy::ParallelBestEffort => {
-                let connection = self.acquire(deadline).await?;
-                let (_, (total_count, summaries)) =
-                    fetch_cluster(connection, cluster, options, E::META, deadline).await?;
-                Ok(Page {
-                    data: Vec::new(),
-                    total_count,
-                    summaries,
-                    next_cursor: None,
-                })
-            }
-            ExecutionStrategy::Snapshot(isolation) => {
-                let mut connection = self.acquire(deadline).await?;
-                connection.close_on_drop();
-                let connection = begin_snapshot(connection, isolation, deadline).await?;
-                let connection = configure_local_statement_timeout(
+                Ok((
                     connection,
-                    deadline,
-                    TimeoutStage::ListQuery,
-                )
-                .await?;
-                let (connection, data) = match list {
-                    Some(rendered) => {
-                        let (connection, result) = execute_typed_raw::<R>(
-                            connection,
-                            rendered,
-                            deadline,
-                            TimeoutStage::ListQuery,
-                        )
-                        .await?;
-                        (
-                            connection,
-                            result.map_err(|error| map_sql_error(error, TimeoutStage::ListQuery))?,
-                        )
-                    }
-                    None => (connection, Vec::new()),
-                };
-                let (connection, cluster_result) =
-                    execute_cluster_raw(connection, cluster, options, E::META, deadline).await?;
-                let (total_count, summaries) = cluster_result?;
-                let mut connection = commit(connection, deadline).await?;
-                connection.return_to_pool().await;
-                Ok(Page {
-                    data,
-                    total_count,
-                    summaries,
-                    next_cursor: None,
-                })
-            }
-        }
+                    result.map_err(|error| map_sql_error(error, TimeoutStage::ListQuery)),
+                ))
+            },
+        )
+        .await
     }
 
     pub(crate) async fn execute_map_pair<E: SearchEntity>(
@@ -174,6 +74,36 @@ impl PgSiftQuery {
         options: Option<&SearchOptions<E>>,
         deadline: Instant,
     ) -> Result<Page<RowMap>, PgSearchError> {
+        self.execute_pair(
+            list,
+            cluster,
+            options,
+            deadline,
+            |connection, rendered, deadline| async move {
+                execute_maps_raw(connection, rendered, plan, deadline).await
+            },
+        )
+        .await
+    }
+
+    async fn execute_pair<E, T, F, Fut>(
+        &self,
+        list: Option<PreparedPgQuery>,
+        cluster: PreparedPgQuery,
+        options: Option<&SearchOptions<E>>,
+        deadline: Instant,
+        execute_list: F,
+    ) -> Result<Page<T>, PgSearchError>
+    where
+        E: SearchEntity,
+        F: FnOnce(PoolConnection<Postgres>, PreparedPgQuery, Instant) -> Fut,
+        Fut: Future<
+            Output = Result<
+                (PoolConnection<Postgres>, Result<Vec<T>, PgSearchError>),
+                PgSearchError,
+            >,
+        >,
+    {
         match self.execution.strategy {
             ExecutionStrategy::SequentialBestEffort => {
                 let connection = self.acquire(deadline).await?;
@@ -183,7 +113,7 @@ impl PgSiftQuery {
                 let (connection, data) = match list {
                     Some(rendered) => {
                         let (connection, result) =
-                            execute_maps_raw(connection, rendered, plan, deadline).await?;
+                            execute_list(connection, rendered, deadline).await?;
                         match result {
                             Ok(rows) => (connection, rows),
                             Err(error) => {
@@ -218,18 +148,31 @@ impl PgSiftQuery {
                     .map_err(|_| PgSearchError::ParallelGateClosed)?;
                 let list = list.expect("checked above");
                 let list_future = async {
-                    let connection = self.acquire(deadline).await?;
-                    fetch_maps(connection, list, plan, deadline).await
+                    let mut connection = self.acquire(deadline).await?;
+                    // If the sibling branch fails first, try_join cancels this
+                    // future; closing on drop prevents returning a connection
+                    // with a live statement_timeout or in-flight query.
+                    connection.close_on_drop();
+                    let connection =
+                        configure_statement_timeout(connection, deadline, TimeoutStage::ListQuery)
+                            .await?;
+                    let (connection, result) = execute_list(connection, list, deadline).await?;
+                    let (mut connection, rows) =
+                        finish_statement_err(connection, result, TimeoutStage::ListQuery).await?;
+                    connection.return_to_pool().await;
+                    Ok::<_, PgSearchError>(rows)
                 };
                 let cluster_future = async {
-                    let connection = self.acquire(deadline).await?;
-                    fetch_cluster(connection, cluster, options, E::META, deadline).await
+                    let mut connection = self.acquire(deadline).await?;
+                    connection.close_on_drop();
+                    let (mut connection, cluster) =
+                        fetch_cluster(connection, cluster, options, E::META, deadline).await?;
+                    connection.return_to_pool().await;
+                    Ok::<_, PgSearchError>(cluster)
                 };
-                let (list_result, cluster_result) =
-                    futures_util::future::join(list_future, cluster_future).await;
+                let result = futures_util::future::try_join(list_future, cluster_future).await;
                 drop(permit);
-                let (_, data) = list_result?;
-                let (_, (total_count, summaries)) = cluster_result?;
+                let (data, (total_count, summaries)) = result?;
                 Ok(Page {
                     data,
                     total_count,
@@ -261,7 +204,7 @@ impl PgSiftQuery {
                 let (connection, data) = match list {
                     Some(rendered) => {
                         let (connection, result) =
-                            execute_maps_raw(connection, rendered, plan, deadline).await?;
+                            execute_list(connection, rendered, deadline).await?;
                         (connection, result?)
                     }
                     None => (connection, Vec::new()),

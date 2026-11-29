@@ -1,4 +1,5 @@
 use std::fmt::Write;
+use std::sync::Arc;
 
 use sift_query_algorithm::{FNV1A_64_OFFSET_BASIS, StableHasher64};
 use sift_query_core::{
@@ -14,8 +15,8 @@ mod sum;
 pub use aggregate::summary_output_type;
 use aggregate::{render_aggregate, supports_aggregate};
 use cursor::render_cursor;
-pub(crate) use predicate::{custom_placeholder_indices, like_pattern};
 use predicate::render_arena;
+pub(crate) use predicate::{custom_placeholder_indices, like_pattern};
 
 use crate::template::{RenderRequest, render_cached};
 
@@ -36,7 +37,7 @@ impl Dialect {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderedQuery {
-    pub sql: String,
+    pub sql: Arc<str>,
     pub binds: Vec<ScalarValue>,
     pub shape_id: u64,
 }
@@ -480,7 +481,7 @@ impl State {
         let mut hasher = StableHasher64::new(seed ^ FNV1A_64_OFFSET_BASIS);
         hasher.write(&sql);
         RenderedQuery {
-            sql,
+            sql: Arc::from(sql),
             binds: self.binds,
             shape_id: hasher.finish(),
         }

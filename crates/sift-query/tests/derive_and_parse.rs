@@ -458,3 +458,22 @@ fn every_field_kind_and_flag_is_accepted_together() {
     assert!(row.root().is_some());
     assert!(group.root().is_some());
 }
+
+#[derive(Debug, sift_query::SearchEntity)]
+#[allow(dead_code, non_snake_case)]
+#[search_entity(default_order = "id:asc", stable_order = "id:asc")]
+struct HTTPRequest {
+    #[search_field(sortable, operators = [Eq])]
+    id: i64,
+    #[search_field(operators = [Eq])]
+    userID: i64,
+    #[search_field(operators = [Eq])]
+    apiURL: String,
+}
+
+#[test]
+fn derived_acronym_names_group_uppercase_runs_in_snake_case() {
+    assert_eq!(HTTPRequest::META.from, "http_request");
+    assert_eq!(HTTPRequest::META.resolve_field("userID").unwrap().column, "user_id");
+    assert_eq!(HTTPRequest::META.resolve_field("apiURL").unwrap().column, "api_url");
+}

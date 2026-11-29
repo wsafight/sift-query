@@ -17,7 +17,11 @@ use sift_query_sqlx_common::{Dialect, RenderError, Renderer, summary_output_type
 struct User {
     #[search_field(column = "u.id", sortable, operators = [Eq, InList, Gt, Between])]
     id: i64,
-    #[search_field(column = "u.name", sortable, operators = [Eq, StartWith, Contain, IsNull])]
+    #[search_field(
+        column = "u.name",
+        sortable,
+        operators = [Eq, StartWith, EndWith, Contain, NotLike, OrLike, IsNull]
+    )]
     name: String,
 }
 
@@ -234,4 +238,105 @@ fn between_requires_exactly_two_bound_values() {
     assert!(rendered.sql.contains("u.id BETWEEN ? AND ?"), "{}", rendered.sql);
     assert_eq!(rendered.binds[0], ScalarValue::I64(1));
     assert_eq!(rendered.binds[1], ScalarValue::I64(9));
+}
+
+#[test]
+fn templates_preserve_like_escaping_and_raw_patterns_across_cache_hits() {
+    for dialect in [Dialect::Sqlite, Dialect::MySql] {
+        let renderer = Renderer::new(dialect);
+
+        // StartWith / EndWith / Contain escape %, _, and ! on both cold render and cache hit.
+        for (op_name, build_first, build_second, expected_first, expected_second) in [
+            (
+                "start_with",
+                user_plan(|b| b.starts_with(UserFields::NAME, "a%b_c!d".to_owned())),
+                user_plan(|b| b.starts_with(UserFields::NAME, "x_y%z".to_owned())),
+                "a!%b!_c!!d%",
+                "x!_y!%z%",
+            ),
+            (
+                "end_with",
+                user_plan(|b| b.ends_with(UserFields::NAME, "a%b".to_owned())),
+                user_plan(|b| b.ends_with(UserFields::NAME, "c_d".to_owned())),
+                "%a!%b",
+                "%c!_d",
+            ),
+            (
+                "contain",
+                user_plan(|b| b.contains(UserFields::NAME, "100%_ok!".to_owned())),
+                user_plan(|b| b.contains(UserFields::NAME, "a!b".to_owned())),
+                "%100!%!_ok!!%",
+                "%a!!b%",
+            ),
+        ] {
+            let first = renderer.render_list(&build_first).unwrap();
+            let second = renderer.render_list(&build_second).unwrap();
+            assert_eq!(first.sql, second.sql, "{dialect:?} {op_name}");
+            assert!(first.sql.contains("ESCAPE '!'"), "{dialect:?} {op_name}: {}", first.sql);
+            assert_eq!(first.binds[0], ScalarValue::Text(expected_first.to_owned()));
+            assert_eq!(second.binds[0], ScalarValue::Text(expected_second.to_owned()));
+        }
+
+        // NotLike keeps raw user wildcards without ESCAPE on both cold render and cache hit.
+        let nk_first = renderer
+            .render_list(&user_plan(|b| b.not_like(UserFields::NAME, "%err_1%".to_owned())))
+            .unwrap();
+        let nk_second = renderer
+            .render_list(&user_plan(|b| b.not_like(UserFields::NAME, "%warn!2%".to_owned())))
+            .unwrap();
+        assert_eq!(nk_first.sql, nk_second.sql);
+        assert!(!nk_first.sql.contains("ESCAPE '!'"), "{}", nk_first.sql);
+        assert_eq!(nk_first.binds[0], ScalarValue::Text("%err_1%".to_owned()));
+        assert_eq!(nk_second.binds[0], ScalarValue::Text("%warn!2%".to_owned()));
+
+        // OrLike keeps every raw user pattern without ESCAPE on both cold render and cache hit.
+        let ol_first = renderer
+            .render_list(&user_plan(|b| {
+                b.or_like(UserFields::NAME, ["%alpha%".to_owned(), "beta_1".to_owned()])
+            }))
+            .unwrap();
+        let ol_second = renderer
+            .render_list(&user_plan(|b| {
+                b.or_like(UserFields::NAME, ["%gamma%".to_owned(), "delta!2".to_owned()])
+            }))
+            .unwrap();
+        assert_eq!(ol_first.sql, ol_second.sql);
+        assert!(!ol_first.sql.contains("ESCAPE '!'"), "{}", ol_first.sql);
+        assert_eq!(ol_first.binds[0], ScalarValue::Text("%alpha%".to_owned()));
+        assert_eq!(ol_first.binds[1], ScalarValue::Text("beta_1".to_owned()));
+        assert_eq!(ol_second.binds[0], ScalarValue::Text("%gamma%".to_owned()));
+        assert_eq!(ol_second.binds[1], ScalarValue::Text("delta!2".to_owned()));
+    }
+}
+
+#[test]
+fn render_sum_works_across_dialects_and_cache_hits() {
+    let sum_plan = |threshold: i64| {
+        let policy = QueryPolicy::default();
+        let query = QueryBuilder::<User>::new(&policy)
+            .gt(UserFields::ID, threshold)
+            .build()
+            .unwrap();
+        QueryPlan::new(&query, &ServerScope::unrestricted(), QueryTarget::Sum).unwrap()
+    };
+
+    for dialect in [Dialect::Sqlite, Dialect::MySql] {
+        let renderer = Renderer::new(dialect);
+        let first_plan = sum_plan(10);
+        let second_plan = sum_plan(20);
+        let first = renderer.render_sum(&first_plan, UserFields::ID.id()).unwrap();
+        let second = renderer.render_sum(&second_plan, UserFields::ID.id()).unwrap();
+        assert_eq!(first.sql, second.sql);
+        assert!(first.sql.contains("SUM("), "{}", first.sql);
+        assert_eq!(first.binds, vec![ScalarValue::I64(10)]);
+        assert_eq!(second.binds, vec![ScalarValue::I64(20)]);
+
+        // Non-Sum targets and non-numeric columns are rejected.
+        let list_plan = user_plan(|b| b.gt(UserFields::ID, 10_i64));
+        assert!(matches!(
+            renderer.render_sum(&list_plan, UserFields::ID.id()),
+            Err(RenderError::WrongTarget)
+        ));
+        assert!(renderer.render_sum(&first_plan, UserFields::NAME.id()).is_err());
+    }
 }

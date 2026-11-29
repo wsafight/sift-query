@@ -82,3 +82,43 @@ async fn sqlite_sum_evaluates_filtered_and_empty_scopes() {
         "{\"id\":2,\"points\":20}\n{\"id\":3,\"points\":35}\n"
     );
 }
+
+#[allow(dead_code)]
+#[derive(Debug, sqlx::FromRow, SearchEntity)]
+#[search_entity(from = "scores s", default_order = "id:asc", stable_order = "id:asc")]
+struct ScoreWithSqlxAttrs {
+    #[search_field(column = "s.id", sortable, operators = [Eq])]
+    #[sqlx(try_from = "i64", rename = "row_id")]
+    id: i64,
+    #[search_field(column = "s.points", operators = [Eq, Ge])]
+    #[sqlx(try_from = "i64")]
+    points: i32,
+    #[search_field(column = "s.id", kind = FilterOnly, operators = [Ge])]
+    #[sqlx(rename = "unused_filter", skip)]
+    min_id: sift_query_core::FilterOnly<i64>,
+}
+
+#[tokio::test]
+async fn derive_coexists_with_value_carrying_sqlx_attributes() {
+    let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+    sqlx::query("CREATE TABLE scores (id INTEGER NOT NULL, points INTEGER NOT NULL)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO scores (id, points) VALUES (1, 10), (2, 25)")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let search = SqliteSiftQuery::new(pool);
+    let query = search
+        .parse::<ScoreWithSqlxAttrs>(&RawParams::parse("min_id=2&min_id-op=ge").unwrap())
+        .unwrap();
+    let page = search
+        .search(&query, &ServerScope::unrestricted())
+        .await
+        .unwrap();
+    assert_eq!(page.data.len(), 1);
+    assert_eq!(page.data[0].id, 2);
+    assert_eq!(page.data[0].points, 25);
+}

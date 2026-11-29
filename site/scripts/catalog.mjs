@@ -93,6 +93,20 @@ export const pages = [
     }
   },
   {
+    "source": "docs/guides/en/when-to-choose.md",
+    "translation": "docs/guides/zh/when-to-choose.md",
+    "slug": "start/when-to-choose",
+    "group": "start",
+    "title": {
+      "en": "When to choose SiftQuery",
+      "zh": "何时选择 SiftQuery"
+    },
+    "description": {
+      "en": "An honest comparison with SQLx, ORMs, Bean Searcher, PostgREST and GraphQL.",
+      "zh": "与 SQLx、ORM、Bean Searcher、PostgREST、GraphQL 的诚实取舍。"
+    }
+  },
+  {
     "source": "docs/guides/en/query-cookbook.md",
     "translation": "docs/guides/zh/query-cookbook.md",
     "slug": "start/query-cookbook",

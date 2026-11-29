@@ -1,0 +1,73 @@
+extern crate sift_query_core as sift_query;
+use sift_query_core::{FieldId, FieldRef, RawParams, RowValue, ScalarKind, ServerScope};
+use sift_query_derive::SearchEntity;
+use sift_query_sqlite::SqliteSiftQuery;
+
+#[allow(dead_code)]
+#[derive(Debug, sqlx::FromRow, SearchEntity)]
+#[search_entity(from = "scores s", default_order = "id:asc", stable_order = "id:asc")]
+struct Score {
+    #[search_field(column = "s.id", sortable, operators = [Eq])]
+    id: i64,
+    #[search_field(column = "s.points", operators = [Eq, Ge])]
+    points: i32,
+}
+
+#[tokio::test]
+async fn sqlite_sum_evaluates_filtered_and_empty_scopes() {
+    let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+    sqlx::query("CREATE TABLE scores (id INTEGER NOT NULL, points INTEGER NOT NULL)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO scores (id, points) VALUES (1, 10), (2, 20), (3, 35)")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let search = SqliteSiftQuery::new(pool);
+    let all = search
+        .parse::<Score>(&RawParams::parse("").unwrap())
+        .unwrap();
+    assert_eq!(
+        search
+            .sum(
+                &all,
+                &ServerScope::unrestricted(),
+                FieldRef::<Score, i32, ScalarKind>::new(FieldId(1)),
+            )
+            .await
+            .unwrap(),
+        Some(RowValue::I64(65))
+    );
+
+    let filtered = search
+        .parse::<Score>(&RawParams::parse("points=20&points-op=ge").unwrap())
+        .unwrap();
+    assert_eq!(
+        search
+            .sum(
+                &filtered,
+                &ServerScope::unrestricted(),
+                FieldRef::<Score, i32, ScalarKind>::new(FieldId(1)),
+            )
+            .await
+            .unwrap(),
+        Some(RowValue::I64(55))
+    );
+
+    let empty = search
+        .parse::<Score>(&RawParams::parse("points=999").unwrap())
+        .unwrap();
+    assert_eq!(
+        search
+            .sum(
+                &empty,
+                &ServerScope::unrestricted(),
+                FieldRef::<Score, i32, ScalarKind>::new(FieldId(1)),
+            )
+            .await
+            .unwrap(),
+        None
+    );
+}

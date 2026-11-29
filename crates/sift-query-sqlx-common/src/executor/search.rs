@@ -1,14 +1,15 @@
 use sift_query_core::{
-    GroupScope, QueryInput, QueryPlan, QueryTarget, RowValue, ScopeProvider, SearchEntity,
-    SearchOptions, ServerScope,
+    AggregateFn, FieldRef, GroupScope, QueryInput, QueryPlan, QueryTarget, RowValue, ScopeProvider,
+    SearchEntity, SearchOptions, ServerScope, SummableKind,
 };
 use sqlx::{Database, FromRow};
 use tokio::time::{timeout, timeout_at};
 
 use super::{PortableExecutor, decode_map, decode_summaries};
 use crate::{
-    Backend, CursorPage, EnrichContext, ExtensionError, Page, RenderedQuery, RowMap, SearchError,
-    TimeoutStage, TypedPageEnricher, cursor_page_size, entity_cursor, map_cursor,
+    Backend, CursorPage, EnrichContext, ExtensionError, Page, RenderError, RenderedQuery, RowMap,
+    SearchError, TimeoutStage, TypedPageEnricher, cursor_page_size, entity_cursor, map_cursor,
+    summary_output_type,
 };
 
 impl<B: Backend> PortableExecutor<B>
@@ -448,6 +449,59 @@ where
             return Ok(0);
         }
         self.fetch_count::<E>(self.renderer.render_count(&plan)?).await
+    }
+
+    pub async fn sum<E, T, K>(
+        &self,
+        query: impl QueryInput<E>,
+        scope: &ServerScope<E>,
+        field: FieldRef<E, T, K>,
+    ) -> Result<Option<RowValue>, SearchError>
+    where
+        E: SearchEntity,
+        K: SummableKind,
+    {
+        self.observers
+            .observe(
+                E::META.entity_name,
+                "sum",
+                self.sum_inner(query, scope, field),
+                |_| 0,
+            )
+            .await
+    }
+
+    async fn sum_inner<E, T, K>(
+        &self,
+        query: impl QueryInput<E>,
+        scope: &ServerScope<E>,
+        field: FieldRef<E, T, K>,
+    ) -> Result<Option<RowValue>, SearchError>
+    where
+        E: SearchEntity,
+        K: SummableKind,
+    {
+        let plan = self.plan(query, scope, QueryTarget::Sum)?;
+        if plan.force_empty {
+            return Ok(None);
+        }
+        let field_id = field.id();
+        let meta_field = plan
+            .meta
+            .field(field_id)
+            .ok_or(SearchError::Render(RenderError::UnknownField(field_id.0)))?;
+        let output_type = summary_output_type(AggregateFn::Sum, meta_field.value_type)?;
+        let rendered = self.renderer.render_sum(&plan, field_id)?;
+        let args = B::arguments(&rendered.binds)?;
+        let row = timeout(
+            self.effective_timeout::<E>(),
+            sqlx::query_with::<B::Database, _>(sqlx::AssertSqlSafe(rendered.sql), args)
+                .fetch_one(&self.pool),
+        )
+        .await
+        .map_err(|_| SearchError::Timeout(TimeoutStage::ClusterQuery))??;
+        let value = B::decode_summary(&row, "sq_sum", output_type)?;
+        Ok((!matches!(value, RowValue::Null)).then_some(value))
     }
 
     pub async fn search_authorized<E, C, P>(

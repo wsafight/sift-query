@@ -6,6 +6,8 @@ use sift_query_core::{
     SearchOptions, SortOrder, TypedList, ValueType,
 };
 
+mod sum;
+
 use crate::template::{RenderRequest, render_cached};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

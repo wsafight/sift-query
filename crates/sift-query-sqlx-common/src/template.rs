@@ -21,6 +21,7 @@ pub(super) enum RenderRequest<'a, E: SearchEntity> {
     List,
     Count,
     Cluster(Option<&'a SearchOptions<E>>),
+    Sum(FieldId),
 }
 
 impl<E: SearchEntity> Copy for RenderRequest<'_, E> {}
@@ -35,6 +36,7 @@ enum Statement {
     List,
     Count,
     Cluster,
+    Sum(FieldId),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -76,6 +78,7 @@ impl TemplateKey {
             RenderRequest::List => Statement::List,
             RenderRequest::Count => Statement::Count,
             RenderRequest::Cluster(_) => Statement::Cluster,
+            RenderRequest::Sum(field) => Statement::Sum(*field),
         };
         let (paging, cursor) = match &plan.paging.mode {
             PagingMode::Page { .. } => (0, None),

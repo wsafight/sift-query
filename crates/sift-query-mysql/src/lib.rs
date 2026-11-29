@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use sift_query_core::{
-    ConfigError, GroupScope, ParamError, QueryInput, QueryPolicy, RawParams, RowValue,
-    ScopeProvider, SearchEntity, SearchOptions, ServerScope,
+    ConfigError, FieldRef, GroupScope, ParamError, QueryInput, QueryPolicy, RawParams, RowValue,
+    ScopeProvider, SearchEntity, SearchOptions, ServerScope, SummableKind,
 };
 use sift_query_sqlx_common::PortableExecutor;
 use sqlx::FromRow;
@@ -275,6 +275,20 @@ impl MySqlSiftQuery {
         E: SearchEntity,
     {
         self.inner.count(query, scope).await
+    }
+
+    /// Evaluates `SUM(field)` over the filtered entity without running a list query.
+    pub async fn sum<E, T, K>(
+        &self,
+        query: impl QueryInput<E>,
+        scope: &ServerScope<E>,
+        field: FieldRef<E, T, K>,
+    ) -> Result<Option<RowValue>, SearchError>
+    where
+        E: SearchEntity,
+        K: SummableKind,
+    {
+        self.inner.sum(query, scope, field).await
     }
 
     /// Executes a query after deriving its mandatory server scope from a

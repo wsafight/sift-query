@@ -6,7 +6,8 @@
 
 use sift_query_core::ParamError;
 pub use sift_query_sqlx_common::web::{
-    PublicError, QueryParams, SearchParamConfig, SearchParams, WebError,
+    ParamDiagnostic, PublicError, QueryParams, SearchParamConfig, SearchParams, WebError,
+    param_diagnostic,
 };
 
 use crate::PgSearchError;
@@ -39,9 +40,30 @@ pub fn public_error(error: &PgSearchError) -> PublicError {
             status: 413,
             code: "scan_limit_exceeded",
         },
+        PgSearchError::ScanQueueFull => PublicError {
+            status: 503,
+            code: "service_unavailable",
+        },
         _ => PublicError {
             status: 500,
             code: "query_failed",
         },
+    }
+}
+
+#[must_use]
+pub fn public_error_diagnostic(error: &PgSearchError) -> ParamDiagnostic {
+    match error {
+        PgSearchError::Param(param)
+        | PgSearchError::Plan(sift_query_core::PlanError::Param(param)) => param_diagnostic(param),
+        other => {
+            let public = public_error(other);
+            ParamDiagnostic {
+                status: public.status,
+                code: public.code,
+                reason: public.code,
+                field: None,
+            }
+        }
     }
 }

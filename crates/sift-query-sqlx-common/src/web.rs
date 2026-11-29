@@ -172,10 +172,86 @@ pub fn public_error(error: &SearchError) -> PublicError {
             status: 413,
             code: "scan_limit_exceeded",
         },
+        SearchError::ScanQueueFull => PublicError {
+            status: 503,
+            code: "service_unavailable",
+        },
         _ => PublicError {
             status: 500,
             code: "query_failed",
         },
+    }
+}
+
+/// Opt-in, low-sensitivity diagnostic details for public HTTP responses.
+/// Exposes only the error category and (when applicable) the public field name;
+/// internal SQL, column names, and raw parameter values are never included.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct ParamDiagnostic {
+    pub status: u16,
+    pub code: &'static str,
+    pub reason: &'static str,
+    pub field: Option<String>,
+}
+
+#[must_use]
+pub fn param_diagnostic(error: &ParamError) -> ParamDiagnostic {
+    let public = WebError::from(error.clone()).0;
+    let (reason, field) = match error {
+        ParamError::QueryTooLong => ("query_too_long", None),
+        ParamError::InvalidEncoding => ("invalid_encoding", None),
+        ParamError::InvalidName(_) => ("invalid_name", None),
+        ParamError::UnknownParameter(_) => ("unknown_parameter", None),
+        ParamError::UnknownField(field) => ("unknown_field", Some(field.clone())),
+        ParamError::DuplicateParameter(_) => ("duplicate_parameter", None),
+        ParamError::ConflictingParameters(_) => ("conflicting_parameters", None),
+        ParamError::NonContiguousIndex { field, .. } => ("non_contiguous_index", Some(field.clone())),
+        ParamError::WrongArity { field, .. } => ("wrong_arity", Some(field.clone())),
+        ParamError::InvalidValue { field, .. } => ("invalid_value", Some(field.clone())),
+        ParamError::NotFilterable(field) => ("not_filterable", Some(field.clone())),
+        ParamError::NotSortable(field) => ("not_sortable", Some(field.clone())),
+        ParamError::NotSelectable(field) => ("not_selectable", Some(field.clone())),
+        ParamError::FieldAccessDenied(field) => ("field_access_denied", Some(field.clone())),
+        ParamError::OperatorNotAllowed { field, .. } => ("operator_not_allowed", Some(field.clone())),
+        ParamError::IgnoreCaseNotAllowed(field) => ("ignore_case_not_allowed", Some(field.clone())),
+        ParamError::ProjectionNotAllowed => ("projection_not_allowed", None),
+        ParamError::EmptyProjection => ("empty_projection", None),
+        ParamError::PagingOutOfRange(_) => ("paging_out_of_range", None),
+        ParamError::PagingNotAllowed => ("paging_not_allowed", None),
+        ParamError::InvalidGroupExpr(_) => ("invalid_group_expression", None),
+        ParamError::UndefinedGroup(_) => ("undefined_group", None),
+        ParamError::UnusedGroup(_) => ("unused_group", None),
+        ParamError::MixedPredicatePhase => ("mixed_predicate_phase", None),
+        ParamError::UnstablePagination => ("unstable_pagination", None),
+        ParamError::DistinctOrderNotProjected(field) => {
+            ("distinct_order_not_projected", Some(field.clone()))
+        }
+        ParamError::TooComplex(_) => ("too_complex", None),
+        _ => ("invalid_query", None),
+    };
+    ParamDiagnostic {
+        status: public.status,
+        code: public.code,
+        reason,
+        field,
+    }
+}
+
+#[must_use]
+pub fn public_error_diagnostic(error: &SearchError) -> ParamDiagnostic {
+    match error {
+        SearchError::Param(param)
+        | SearchError::Plan(sift_query_core::PlanError::Param(param)) => param_diagnostic(param),
+        other => {
+            let public = public_error(other);
+            ParamDiagnostic {
+                status: public.status,
+                code: public.code,
+                reason: public.code,
+                field: None,
+            }
+        }
     }
 }
 
@@ -425,6 +501,18 @@ mod tests {
         let mapped = public_error(&label_timeout);
         assert_eq!(mapped.status, 504);
         assert_eq!(mapped.code, "query_timeout");
+        let queue_full = SearchError::ScanQueueFull;
+        let mapped = public_error(&queue_full);
+        assert_eq!(mapped.status, 503);
+        assert_eq!(mapped.code, "service_unavailable");
+        let diagnostic = public_error_diagnostic(&SearchError::Param(ParamError::InvalidValue {
+            field: "age".to_owned(),
+            reason: "secret raw value 12345".to_owned(),
+        }));
+        assert_eq!(diagnostic.status, 400);
+        assert_eq!(diagnostic.code, "invalid_query");
+        assert_eq!(diagnostic.reason, "invalid_value");
+        assert_eq!(diagnostic.field.as_deref(), Some("age"));
     }
 
     #[tokio::test]

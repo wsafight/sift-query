@@ -21,6 +21,7 @@ decimal = ["sift-query-sqlx-common/decimal", "sqlx/rust_decimal", "dep:rust_deci
 json = ["sift-query-sqlx-common/json", "sqlx/json", "dep:serde_json"]
 serde = ["sift-query-sqlx-common/serde", "dep:serde"]
 uuid = ["sift-query-sqlx-common/uuid", "sqlx/uuid", "dep:uuid"]
+metrics = ["sift-query-sqlx-common/metrics"]
 # Enable only when RSA password exchange is required by the server.
 rsa = ["sqlx/mysql-rsa"]
 

@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [raw_params, group_expr, cursor, rsql, native_values]
+        target: [raw_params, group_expr, cursor, rsql, native_values, render]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly

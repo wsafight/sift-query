@@ -28,6 +28,7 @@ pg-trgm = ["postgres-search"]
 postgis = ["postgres-search", "dep:wkt"]
 ltree = ["postgres-search"]
 rls = []
+metrics = ["sift-query-sqlx-common/metrics"]
 
 [dependencies]
 actix-web = { workspace = true, optional = true }
@@ -70,4 +71,8 @@ harness = false
 
 [[bench]]
 name = "postgres_workload"
+harness = false
+
+[[bench]]
+name = "memory_profile"
 harness = false

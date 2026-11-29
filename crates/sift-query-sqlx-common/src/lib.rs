@@ -10,6 +10,8 @@ mod executor;
 mod export;
 mod export_macro;
 mod facade_macro;
+#[cfg(feature = "metrics")]
+mod metrics;
 mod ndjson;
 mod observe;
 mod page;
@@ -45,6 +47,8 @@ pub use ndjson::{
     write_ndjson_page,
 };
 pub use observe::{Observers, QueryObservation, QueryObserver};
+#[cfg(feature = "metrics")]
+pub use metrics::MetricsObserver;
 pub use page::{CursorPage, Page};
 pub use renderer::{
     Dialect, RenderError, RenderedQuery, Renderer, SummaryValue, summary_output_type,

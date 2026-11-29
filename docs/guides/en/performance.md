@@ -22,4 +22,10 @@ The workload compares separate/parallel/snapshot execution, window count, offset
 
 Existing timings are local reproduction samples, not throughput or latency guarantees. Record samples, warmup, data size/distribution, indexes, concurrency, query mix and database version. Compare implementations under the same inputs; do not combine unrelated machines or runtime moments.
 
-Target-hardware peak memory, concurrency, cancellation, fault injection and supported-version coverage still need deployment checks. SiftQuery never creates or changes indexes as part of normal querying.
+## Peak memory profile
+
+The same script runs `memory_profile`, a resident-set (RSS) profile rather than a Criterion benchmark. It warms up parse/plan/render loops, high-cardinality template-cache eviction, and batched CSV export, then measures steady-state peak growth. After warmup `peak_rss_growth_bytes` should stay at or near zero; visible growth indicates a per-request leak, a cache-eviction leak, or buffers that scale with export volume.
+
+Linux reads the exact high-water mark from `/proc/self/status` (`VmHWM`); other platforms fall back to a current-RSS `ps` sample that still detects growth across scenarios but misses transient peaks. Archive `memory_profile.txt` on target hardware and diff it scenario by scenario against the previous release archive.
+
+Target-hardware concurrency, cancellation, fault injection and supported-version coverage still need deployment checks. SiftQuery never creates or changes indexes as part of normal querying.

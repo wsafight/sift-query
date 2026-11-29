@@ -21,6 +21,7 @@ json = ["sift-query-core/json"]
 serde = ["sift-query-core/serde", "dep:serde", "indexmap/serde"]
 uuid = ["sift-query-core/uuid"]
 postgres-types = ["sift-query-core/postgres-types"]
+metrics = ["dep:metrics"]
 
 [dependencies]
 actix-web = { workspace = true, optional = true }
@@ -29,6 +30,7 @@ axum = { workspace = true, optional = true }
 futures-core.workspace = true
 futures-util.workspace = true
 indexmap.workspace = true
+metrics = { version = "0.24", optional = true, default-features = false }
 poem = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 sift-query-algorithm.workspace = true

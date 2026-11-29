@@ -72,6 +72,12 @@ uuid = [
     "sift-query-mysql?/uuid",
     "sift-query-sqlite?/uuid",
 ]
+metrics = [
+    "sift-query-sqlx-common/metrics",
+    "sift-query-sqlx?/metrics",
+    "sift-query-mysql?/metrics",
+    "sift-query-sqlite?/metrics",
+]
 postgres-types = ["postgres", "sift-query-sqlx/postgres-types"]
 postgres-search = ["postgres", "sift-query-sqlx/postgres-search"]
 pg-trgm = ["postgres-search", "sift-query-sqlx/pg-trgm"]

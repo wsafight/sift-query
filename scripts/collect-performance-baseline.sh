@@ -76,4 +76,10 @@ else
     > "$report_dir/postgres_workload.txt"
 fi
 
+if ! CARGO_TERM_COLOR=never cargo bench -p sift-query-sqlx --bench memory_profile \
+  > "$report_dir/memory_profile.txt" 2>&1; then
+  printf 'memory_profile benchmark failed; see %s/memory_profile.txt\n' "$report_dir" >&2
+  exit 1
+fi
+
 printf 'Performance baseline completed: %s\n' "$report_dir"

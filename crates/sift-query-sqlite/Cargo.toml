@@ -20,6 +20,7 @@ chrono = ["sift-query-sqlx-common/chrono", "sqlx/chrono", "dep:chrono"]
 json = ["sift-query-sqlx-common/json", "sqlx/json", "dep:serde_json"]
 serde = ["sift-query-sqlx-common/serde", "dep:serde"]
 uuid = ["sift-query-sqlx-common/uuid", "sqlx/uuid", "dep:uuid"]
+metrics = ["sift-query-sqlx-common/metrics"]
 
 [dependencies]
 async-stream.workspace = true
@@ -36,6 +37,7 @@ tokio = { workspace = true, features = ["rt", "sync", "time"] }
 uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
+metrics = "0.24"
 sift-query-core = { version = "0.2.0", path = "../sift-query-core" }
 sift-query-derive = { version = "0.2.0", path = "../sift-query-derive" }
 sqlx = { workspace = true, features = ["runtime-tokio", "sqlite-bundled", "macros"] }

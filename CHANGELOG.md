@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **MySQL/MariaDB fault matrix**: 11 integration tests covering list/cluster query timeouts, scan and export budget deadlines, mid-flight stream cancellation with connection release, typed/map decode mismatches, fractional decimal summary rejection, missing-table errors, and pool survival after every cancellation path. Wired into CI for both MySQL 8.4 and MariaDB 11.4.
+- **Peak memory profile**: `memory_profile` bench in `sift-query-sqlx` measures resident-set growth for parse/plan/render loops, high-cardinality template-cache eviction, and batched CSV export after warmup. Integrated into `scripts/collect-performance-baseline.sh` and documented in the performance guide.
+- **`metrics` feature**: opt-in `MetricsObserver` in `sift-query-sqlx-common` (re-exported by all backends and the umbrella crate) exports `sift_query_operations_total`, `sift_query_slow_operations_total`, `sift_query_duration_seconds`, and `sift_query_rows_returned` through the `metrics` facade with bounded `entity`/`operation`/`outcome` labels. Compatible with Prometheus, OpenTelemetry, and StatsD recorders.
+- **Renderer fuzz target**: new `render` fuzz target asserts the central renderer invariant (user values never inlined into generated SQL) across MySQL and SQLite dialects; added to the scheduled fuzz matrix.
+
 ## 0.2.0 — 2026-11-26
 
 ### Breaking Changes

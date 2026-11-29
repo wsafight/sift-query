@@ -36,6 +36,19 @@ pub use sift_query_sqlx_common::web::{
     param_diagnostic, public_error, public_error_diagnostic,
 };
 
+#[cfg(all(
+    feature = "metrics",
+    any(
+        feature = "postgres",
+        feature = "mysql",
+        feature = "sqlite",
+        feature = "axum",
+        feature = "actix-web",
+        feature = "poem"
+    )
+))]
+pub use sift_query_sqlx_common::MetricsObserver;
+
 #[cfg(feature = "postgres")]
 pub use sift_query_sqlx::*;
 

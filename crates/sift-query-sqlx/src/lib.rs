@@ -35,6 +35,8 @@ pub use export::{
 };
 pub use facet::{FacetPage, FacetResultSet};
 pub use observe::{QueryObservation, QueryObserver};
+#[cfg(feature = "metrics")]
+pub use sift_query_sqlx_common::MetricsObserver;
 pub use postgres::sum::{PgSumType, PgSummaryValue};
 #[cfg(feature = "postgres-types")]
 pub use postgres::types::PgInt8Range;

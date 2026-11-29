@@ -24,6 +24,8 @@ pub use sift_query_sqlx_common::{
     SummaryValue, TimeoutStage, TypedPageEnricher,
 };
 pub use sift_query_sqlx_common::{ScanFuture, ScanPolicy, SearchStream};
+#[cfg(feature = "metrics")]
+pub use sift_query_sqlx_common::MetricsObserver;
 
 sift_query_sqlx_common::define_portable_facade! {
     backend_name: "mysql",

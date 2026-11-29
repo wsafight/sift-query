@@ -2593,6 +2593,7 @@ name = "sift-query-sqlx-common"
 version = "0.2.0"
 dependencies = [
  "actix-web",
+ "async-stream",
  "axum",
  "futures-core",
  "futures-util",

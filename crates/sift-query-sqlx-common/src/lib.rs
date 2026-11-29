@@ -6,6 +6,7 @@ mod csv;
 mod cursor;
 mod enrichment;
 mod error;
+mod executor;
 mod export;
 mod observe;
 mod page;
@@ -31,12 +32,18 @@ pub use enrichment::{
     TypedPageEnricher,
 };
 pub use error::{SearchError, TimeoutStage};
-pub use export::{export_csv_stream, resolve_export_columns, write_csv_page};
+pub use executor::PortableExecutor;
+pub use export::{
+    export_csv_stream, export_csv_stream_until, resolve_export_columns, write_csv_page,
+};
 pub use observe::{Observers, QueryObservation, QueryObserver};
 pub use page::{CursorPage, Page};
 pub use renderer::{
     Dialect, RenderError, RenderedQuery, Renderer, SummaryValue, summary_output_type,
 };
 pub use router::{ContextPoolRouter, PoolRouteError, PoolRouterTable, PoolSelector};
-pub use scan::{ScanFuture, ScanPolicy, SearchStream, bound_scan, default_scan_gates, scan_plan};
+pub use scan::{
+    ScanFuture, ScanPolicy, SearchStream, bound_scan, bound_scan_with, default_scan_gates,
+    scan_plan,
+};
 pub use sift_query_core as core;

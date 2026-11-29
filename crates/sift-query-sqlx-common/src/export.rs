@@ -1,6 +1,7 @@
 use futures_util::StreamExt;
 use sift_query_core::{QueryPlan, SearchEntity};
 use tokio::io::{AsyncWrite, AsyncWriteExt};
+use tokio::time::{Instant, timeout_at};
 
 use crate::{
     CsvColumn, CsvExportPolicy, ExportLimiter, Extensions, Observers, Page, RowMap, SearchError,
@@ -19,8 +20,11 @@ where
     W: AsyncWrite + Unpin,
 {
     validate_export_policy(policy.max_rows, policy.timeout, policy.batch_size)?;
+    let deadline = Instant::now()
+        .checked_add(policy.timeout)
+        .unwrap_or_else(Instant::now);
     let _permit = match limiter {
-        Some(limiter) => Some(limiter.acquire_with_timeout(policy.timeout).await?),
+        Some(limiter) => Some(limiter.acquire_until(deadline).await?),
         None => None,
     };
     if page.data.len() > policy.max_rows as usize {
@@ -28,7 +32,7 @@ where
             max_rows: policy.max_rows,
         });
     }
-    tokio::time::timeout(policy.timeout, write_rows(writer, &page.data, columns))
+    timeout_at(deadline, write_rows(writer, &page.data, columns))
         .await
         .map_err(|_| SearchError::Timeout(TimeoutStage::Export))?
 }
@@ -68,16 +72,40 @@ pub async fn export_csv_stream<E, W>(
     columns: &[CsvColumn],
     observers: &Observers,
     extensions: &Extensions,
-    mut rows: SearchStream<RowMap>,
+    rows: SearchStream<RowMap>,
     writer: &mut W,
 ) -> Result<u32, SearchError>
 where
     E: SearchEntity,
     W: AsyncWrite + Unpin,
 {
+    let deadline = Instant::now()
+        .checked_add(policy.timeout)
+        .unwrap_or_else(Instant::now);
+    export_csv_stream_until::<E, W>(
+        policy, columns, observers, extensions, rows, writer, deadline,
+    )
+    .await
+}
+
+/// Streams a `SearchStream<RowMap>` into a CSV writer bounded by an explicit deadline.
+#[allow(clippy::too_many_arguments)]
+pub async fn export_csv_stream_until<E, W>(
+    policy: CsvExportPolicy,
+    columns: &[CsvColumn],
+    observers: &Observers,
+    extensions: &Extensions,
+    mut rows: SearchStream<RowMap>,
+    writer: &mut W,
+    deadline: Instant,
+) -> Result<u32, SearchError>
+where
+    E: SearchEntity,
+    W: AsyncWrite + Unpin,
+{
     let export = async {
-        tokio::time::timeout(policy.timeout, async {
-            write_record(writer, columns.iter().map(|column| column.title.clone())).await?;
+        timeout_at(deadline, async {
+            write_record(writer, columns.iter().map(|column| column.title.as_str())).await?;
             let mut count = 0_u32;
             let mut batch = Vec::with_capacity(policy.batch_size as usize);
             while let Some(row) = rows.next().await {

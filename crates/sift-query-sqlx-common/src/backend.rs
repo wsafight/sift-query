@@ -19,5 +19,13 @@ pub trait Backend: std::fmt::Debug + Clone + Send + Sync + 'static {
         value_type: ValueType,
     ) -> Result<RowValue, SearchError>;
 
+    fn decode_summary(
+        row: &<Self::Database as Database>::Row,
+        column: &str,
+        value_type: ValueType,
+    ) -> Result<RowValue, SearchError> {
+        Self::decode(row, column, value_type)
+    }
+
     fn count(row: &<Self::Database as Database>::Row) -> Result<i64, SearchError>;
 }

@@ -1,6 +1,5 @@
 use std::pin::Pin;
 use std::sync::Arc;
-use std::time::Duration;
 
 use async_stream::try_stream;
 use futures_core::Stream;
@@ -13,7 +12,9 @@ use sqlx::postgres::PgRow;
 use tokio::time::{Instant, timeout_at};
 
 use crate::cache::RenderRequest;
-use crate::execution::io::{close_hard, configure_statement_timeout, finish_statement, prepare};
+use crate::execution::io::{
+    PreparedPgQuery, close_hard, configure_statement_timeout, finish_statement, prepare,
+};
 use crate::postgres::decode::decode_map;
 use crate::{PgSearchError, PgSiftQuery, RowMap, TimeoutStage};
 
@@ -62,7 +63,7 @@ impl PgSiftQuery {
         &self,
         plan: QueryPlan<E>,
         operation: &'static str,
-        scan_timeout: Option<Duration>,
+        scan_deadline: Option<Instant>,
     ) -> Result<SearchStream<E>, PgSearchError>
     where
         E: SearchEntity + Send + Unpin + 'static + for<'row> FromRow<'row, PgRow>,
@@ -78,9 +79,20 @@ impl PgSiftQuery {
             partition.as_deref(),
             RenderRequest::List,
         )?)?;
+        Ok(self.typed_stream_prepared::<E>(prepared, scan_deadline))
+    }
+
+    fn typed_stream_prepared<E>(
+        &self,
+        prepared: PreparedPgQuery,
+        scan_deadline: Option<Instant>,
+    ) -> SearchStream<E>
+    where
+        E: SearchEntity + Send + Unpin + 'static + for<'row> FromRow<'row, PgRow>,
+    {
         let executor = self.clone();
-        Ok(Box::pin(try_stream! {
-            let deadline = scan_timeout.map_or_else(|| executor.deadline::<E>(), |duration| Instant::now() + duration);
+        Box::pin(try_stream! {
+            let deadline = scan_deadline.unwrap_or_else(|| executor.deadline::<E>());
             let connection = executor.acquire(deadline).await?;
             let mut connection = configure_statement_timeout(connection, deadline, TimeoutStage::ListQuery).await?;
             connection.close_on_drop();
@@ -95,7 +107,7 @@ impl PgSiftQuery {
             };
             drop(rows);
             finish_stream(connection, outcome).await?;
-        }))
+        })
     }
 
     pub fn search_map_stream<E>(
@@ -117,7 +129,7 @@ impl PgSiftQuery {
         &self,
         plan: QueryPlan<E>,
         operation: &'static str,
-        scan_timeout: Option<Duration>,
+        scan_deadline: Option<Instant>,
     ) -> Result<SearchStream<RowMap>, PgSearchError>
     where
         E: SearchEntity + Send + Unpin + 'static,
@@ -133,9 +145,21 @@ impl PgSiftQuery {
             partition.as_deref(),
             RenderRequest::List,
         )?)?;
+        Ok(self.map_stream_prepared(plan, prepared, scan_deadline))
+    }
+
+    fn map_stream_prepared<E>(
+        &self,
+        plan: QueryPlan<E>,
+        prepared: PreparedPgQuery,
+        scan_deadline: Option<Instant>,
+    ) -> SearchStream<RowMap>
+    where
+        E: SearchEntity + Send + Unpin + 'static,
+    {
         let executor = self.clone();
-        Ok(Box::pin(try_stream! {
-            let deadline = scan_timeout.map_or_else(|| executor.deadline::<E>(), |duration| Instant::now() + duration);
+        Box::pin(try_stream! {
+            let deadline = scan_deadline.unwrap_or_else(|| executor.deadline::<E>());
             let connection = executor.acquire(deadline).await?;
             let mut connection = configure_statement_timeout(connection, deadline, TimeoutStage::ListQuery).await?;
             connection.close_on_drop();
@@ -154,7 +178,7 @@ impl PgSiftQuery {
             };
             drop(rows);
             finish_stream(connection, outcome).await?;
-        }))
+        })
     }
 
     /// Explicit collecting convenience; prefer `scan_stream` for constant-memory use.
@@ -186,8 +210,21 @@ impl PgSiftQuery {
                 self.resolve_plan(query, scope, QueryTarget::TypedList, "scan")?,
                 policy,
             )?;
-            let stream = self.typed_stream(plan, "scan", Some(policy.timeout))?;
-            Ok(self.bound_scan(stream, policy))
+            if plan.force_empty || plan.paging.size == 0 {
+                return Ok(self.bound_scan(Box::pin(futures_util::stream::empty()), policy));
+            }
+            let partition = self.extensions.resolve_partition(&plan, "scan")?;
+            let prepared = prepare(self.render(
+                &plan,
+                "scan",
+                "list",
+                partition.as_deref(),
+                RenderRequest::List,
+            )?)?;
+            let executor = self.clone();
+            Ok(self.bound_scan_with(policy, move |deadline| {
+                executor.typed_stream_prepared::<E>(prepared, Some(deadline))
+            }))
         })
     }
 
@@ -238,16 +275,41 @@ impl PgSiftQuery {
                 )?,
                 policy,
             )?;
-            let stream = self.map_stream(plan, "scan_map", Some(policy.timeout))?;
-            Ok(self.bound_scan(stream, policy))
+            if plan.force_empty || plan.paging.size == 0 {
+                return Ok(self.bound_scan(Box::pin(futures_util::stream::empty()), policy));
+            }
+            let partition = self.extensions.resolve_partition(&plan, "scan_map")?;
+            let prepared = prepare(self.render(
+                &plan,
+                "scan_map",
+                "list",
+                partition.as_deref(),
+                RenderRequest::List,
+            )?)?;
+            let executor = self.clone();
+            Ok(self.bound_scan_with(policy, move |deadline| {
+                executor.map_stream_prepared(plan, prepared, Some(deadline))
+            }))
         })
     }
 
     pub(crate) fn bound_scan<T: Send + 'static>(
         &self,
-        mut stream: SearchStream<T>,
+        stream: SearchStream<T>,
         policy: ScanPolicy,
     ) -> SearchStream<T> {
+        self.bound_scan_with(policy, move |_| stream)
+    }
+
+    pub(crate) fn bound_scan_with<T, F>(
+        &self,
+        policy: ScanPolicy,
+        make_stream: F,
+    ) -> SearchStream<T>
+    where
+        T: Send + 'static,
+        F: FnOnce(Instant) -> SearchStream<T> + Send + 'static,
+    {
         let active = Arc::clone(&self.scan_gate);
         let waiting = Arc::clone(&self.scan_wait_gate);
         Box::pin(try_stream! {
@@ -260,6 +322,7 @@ impl PgSiftQuery {
                     drop(waiter);
                     permit
             };
+            let mut stream = make_stream(deadline);
             let mut count = 0u32;
             while let Some(row) = timeout_at(deadline, stream.next()).await.map_err(|_| PgSearchError::Timeout(TimeoutStage::Scan))? {
                 let row = row?;

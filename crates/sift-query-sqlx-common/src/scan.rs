@@ -73,11 +73,12 @@ pub fn default_scan_gates() -> (Arc<Semaphore>, Arc<Semaphore>) {
     (Arc::new(Semaphore::new(4)), Arc::new(Semaphore::new(16)))
 }
 
-struct BoundScanState<T> {
+struct BoundScanState<T, F> {
     active: Arc<Semaphore>,
     waiting: Arc<Semaphore>,
     permit: Option<OwnedSemaphorePermit>,
-    stream: SearchStream<T>,
+    make_stream: Option<F>,
+    stream: Option<SearchStream<T>>,
     policy: ScanPolicy,
     deadline: Option<Instant>,
     count: u32,
@@ -90,55 +91,81 @@ pub fn bound_scan<T: Send + 'static>(
     stream: SearchStream<T>,
     policy: ScanPolicy,
 ) -> SearchStream<T> {
+    bound_scan_with(active, waiting, policy, move |_| stream)
+}
+
+/// Like [`bound_scan`], constructing the inner stream only after the scan
+/// concurrency permit is acquired and passing the shared deadline so queue
+/// wait time is deducted from inner query execution.
+pub fn bound_scan_with<T, F>(
+    active: Arc<Semaphore>,
+    waiting: Arc<Semaphore>,
+    policy: ScanPolicy,
+    make_stream: F,
+) -> SearchStream<T>
+where
+    T: Send + 'static,
+    F: FnOnce(Instant) -> SearchStream<T> + Send + 'static,
+{
     let state = BoundScanState {
         active,
         waiting,
         permit: None,
-        stream,
+        make_stream: Some(make_stream),
+        stream: None,
         policy,
         deadline: None,
         count: 0,
     };
-    Box::pin(futures_util::stream::try_unfold(state, |mut state| async move {
-        let deadline = *state.deadline.get_or_insert_with(|| {
-            Instant::now()
-                .checked_add(state.policy.timeout)
-                .unwrap_or_else(Instant::now)
-        });
-        if state.permit.is_none() {
-            let permit = if let Ok(permit) = Arc::clone(&state.active).try_acquire_owned() {
-                permit
-            } else {
-                let waiter = state
-                    .waiting
-                    .clone()
-                    .try_acquire_owned()
-                    .map_err(|_| SearchError::ScanQueueFull)?;
-                let permit = timeout_at(deadline, Arc::clone(&state.active).acquire_owned())
-                    .await
-                    .map_err(|_| SearchError::Timeout(TimeoutStage::Scan))?
-                    .map_err(|_| SearchError::ScanQueueFull)?;
-                drop(waiter);
-                permit
-            };
-            state.permit = Some(permit);
-        }
-        let next = timeout_at(deadline, state.stream.next())
-            .await
-            .map_err(|_| SearchError::Timeout(TimeoutStage::Scan))?;
-        let Some(row) = next else {
-            return Ok(None);
-        };
-        let row = row?;
-        if state.count == state.policy.max_rows {
-            return Err(SearchError::ScanLimitExceeded {
-                max_rows: state.policy.max_rows,
+    Box::pin(futures_util::stream::try_unfold(
+        state,
+        |mut state| async move {
+            let deadline = *state.deadline.get_or_insert_with(|| {
+                Instant::now()
+                    .checked_add(state.policy.timeout)
+                    .unwrap_or_else(Instant::now)
             });
-        }
-        state.count += 1;
-        if state.count.is_multiple_of(state.policy.batch_size) {
-            tokio::task::yield_now().await;
-        }
-        Ok(Some((row, state)))
-    }))
+            if state.permit.is_none() {
+                let permit = if let Ok(permit) = Arc::clone(&state.active).try_acquire_owned() {
+                    permit
+                } else {
+                    let waiter = state
+                        .waiting
+                        .clone()
+                        .try_acquire_owned()
+                        .map_err(|_| SearchError::ScanQueueFull)?;
+                    let permit = timeout_at(deadline, Arc::clone(&state.active).acquire_owned())
+                        .await
+                        .map_err(|_| SearchError::Timeout(TimeoutStage::Scan))?
+                        .map_err(|_| SearchError::ScanQueueFull)?;
+                    drop(waiter);
+                    permit
+                };
+                state.permit = Some(permit);
+                if let Some(make_stream) = state.make_stream.take() {
+                    state.stream = Some(make_stream(deadline));
+                }
+            }
+            let Some(stream) = state.stream.as_mut() else {
+                return Ok(None);
+            };
+            let next = timeout_at(deadline, stream.next())
+                .await
+                .map_err(|_| SearchError::Timeout(TimeoutStage::Scan))?;
+            let Some(row) = next else {
+                return Ok(None);
+            };
+            let row = row?;
+            if state.count == state.policy.max_rows {
+                return Err(SearchError::ScanLimitExceeded {
+                    max_rows: state.policy.max_rows,
+                });
+            }
+            state.count += 1;
+            if state.count.is_multiple_of(state.policy.batch_size) {
+                tokio::task::yield_now().await;
+            }
+            Ok(Some((row, state)))
+        },
+    ))
 }

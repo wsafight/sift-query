@@ -95,6 +95,14 @@ impl Backend for MySqlBackend {
         decode_value(row, column, value_type)
     }
 
+    fn decode_summary(
+        row: &MySqlRow,
+        column: &str,
+        value_type: ValueType,
+    ) -> Result<RowValue, SearchError> {
+        decode_summary(row, column, value_type)
+    }
+
     fn count(row: &MySqlRow) -> Result<i64, SearchError> {
         row.try_get::<i64, _>("sq_count").map_err(SearchError::Sql)
     }

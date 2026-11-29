@@ -1,11 +1,8 @@
 use sift_query_core::{ConfigError, QueryInput, SearchEntity, ServerScope};
-use sift_query_sqlx_common::{
-    ExportLimiter, export_csv_stream, resolve_export_columns, validate_export_policy,
-    write_csv_page,
-};
+use sift_query_sqlx_common::{ExportLimiter, write_csv_page};
 use tokio::io::AsyncWrite;
 
-use crate::{CsvColumn, CsvExportPolicy, Page, RowMap, ScanPolicy, SearchError, SqliteSiftQuery};
+use crate::{CsvColumn, CsvExportPolicy, Page, RowMap, SearchError, SqliteSiftQuery};
 
 #[derive(Debug, Clone)]
 pub struct CsvExporter {
@@ -69,36 +66,16 @@ impl CsvExporter {
         E: SearchEntity + Send + Unpin + 'static,
         W: AsyncWrite + Unpin,
     {
-        validate_export_policy(
-            self.policy.max_rows,
-            self.policy.timeout,
-            self.policy.batch_size,
-        )?;
-        let _permit = match &self.limiter {
-            Some(limiter) => Some(limiter.acquire_with_timeout(self.policy.timeout).await?),
-            None => None,
-        };
-        let query = query.into_user_query(&search.policy)?;
-        let plan =
-            sift_query_core::QueryPlan::new(&query, scope, sift_query_core::QueryTarget::MapPage)?;
-        let columns = resolve_export_columns::<E>(&plan, &self.columns)?;
-        let rows = search.scan_map_stream(
-            &query,
-            scope,
-            ScanPolicy {
-                max_rows: self.policy.max_rows,
-                batch_size: self.policy.batch_size,
-                timeout: self.policy.timeout,
-            },
-        )?;
-        export_csv_stream::<E, W>(
-            self.policy,
-            &columns,
-            &search.observers,
-            &search.extensions,
-            rows,
-            writer,
-        )
-        .await
+        search
+            .inner
+            .export_csv(
+                self.policy,
+                &self.columns,
+                self.limiter.as_ref(),
+                query,
+                scope,
+                writer,
+            )
+            .await
     }
 }

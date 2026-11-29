@@ -24,7 +24,8 @@ impl PgSiftQuery {
             }
             for row in rows.iter_mut() {
                 if let Some(value) = row.get_mut(field.public_name) {
-                    match codec.format_result(field, value.clone()) {
+                    let current = std::mem::replace(value, sift_query_core::RowValue::Null);
+                    match codec.format_result(field, current) {
                         Ok(formatted) => *value = formatted,
                         Err(reason) => {
                             error = Some(crate::DecodeError {

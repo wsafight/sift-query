@@ -75,11 +75,24 @@ impl QueryShapeCache {
     /// Reuses the cached SQL allocation when this exact shape is present.
     #[must_use]
     pub fn intern(&self, mut query: RenderedPgQuery) -> (RenderedPgQuery, bool) {
+        let key = CacheKey::Rendered(query.shape_id);
+        {
+            let state = self
+                .state
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(CacheEntry::Sql(sql)) = state.entries.peek(&key)
+                && sql.as_ref() == query.sql.as_ref()
+            {
+                query.sql = Arc::clone(sql);
+                increment_hits(&state.hits);
+                return (query, true);
+            }
+        }
         let mut state = self
             .state
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let key = CacheKey::Rendered(query.shape_id);
         if let Some(CacheEntry::Sql(sql)) = state.entries.get(&key).cloned() {
             if sql.as_ref() == query.sql.as_ref() {
                 query.sql = sql;

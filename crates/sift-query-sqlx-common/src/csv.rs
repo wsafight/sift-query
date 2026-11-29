@@ -81,7 +81,17 @@ impl ExportLimiter {
         &self,
         timeout: std::time::Duration,
     ) -> Result<OwnedSemaphorePermit, SearchError> {
-        tokio::time::timeout(timeout, self.acquire())
+        let deadline = tokio::time::Instant::now()
+            .checked_add(timeout)
+            .unwrap_or_else(tokio::time::Instant::now);
+        self.acquire_until(deadline).await
+    }
+
+    pub async fn acquire_until(
+        &self,
+        deadline: tokio::time::Instant,
+    ) -> Result<OwnedSemaphorePermit, SearchError> {
+        tokio::time::timeout_at(deadline, self.acquire())
             .await
             .map_err(|_| SearchError::Timeout(crate::TimeoutStage::Export))?
     }
@@ -183,7 +193,7 @@ where
     write_record_into(
         &mut *writer,
         &mut line,
-        columns.iter().map(|column| column.title.clone()),
+        columns.iter().map(|column| column.title.as_str()),
     )
     .await?;
     write_row_batch(writer, rows, &columns).await?;
@@ -296,31 +306,33 @@ fn encode_row_into(
     Ok(())
 }
 
-pub async fn write_record<W, I>(writer: &mut W, values: I) -> Result<(), SearchError>
+pub async fn write_record<W, I, S>(writer: &mut W, values: I) -> Result<(), SearchError>
 where
     W: AsyncWrite + Unpin,
-    I: IntoIterator<Item = String>,
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
 {
     let mut line = String::new();
     write_record_into(writer, &mut line, values).await
 }
 
 /// Writes one CSV record into a reusable line buffer.
-pub async fn write_record_into<W, I>(
+pub async fn write_record_into<W, I, S>(
     writer: &mut W,
     line: &mut String,
     values: I,
 ) -> Result<(), SearchError>
 where
     W: AsyncWrite + Unpin,
-    I: IntoIterator<Item = String>,
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
 {
     line.clear();
     for (index, raw) in values.into_iter().enumerate() {
         if index > 0 {
             line.push(',');
         }
-        append_field(&mut *line, &raw);
+        append_field(&mut *line, raw.as_ref());
     }
     line.push('\n');
     writer

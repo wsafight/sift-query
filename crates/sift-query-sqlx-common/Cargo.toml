@@ -23,6 +23,7 @@ uuid = ["sift-query-core/uuid"]
 
 [dependencies]
 actix-web = { workspace = true, optional = true }
+async-stream.workspace = true
 axum = { workspace = true, optional = true }
 futures-core.workspace = true
 futures-util.workspace = true

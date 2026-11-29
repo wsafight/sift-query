@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use futures_util::StreamExt;
 use sift_query_core::{QueryInput, QueryPlan, SearchEntity, ServerScope};
 pub use sift_query_sqlx_common::{CsvColumn, CsvExportPolicy};
@@ -8,6 +6,7 @@ use sift_query_sqlx_common::{
     write_row_batch, write_rows,
 };
 use tokio::io::{AsyncWrite, AsyncWriteExt};
+use tokio::time::{Instant, timeout_at};
 
 use crate::{PgSearchError, PgSiftQuery, RowMap, ScanPolicy, SearchStream};
 
@@ -69,15 +68,15 @@ impl CsvExporter {
         Ok(self)
     }
 
-    async fn acquire(
+    async fn acquire_until(
         &self,
-        timeout: Duration,
+        deadline: Instant,
     ) -> Result<Option<tokio::sync::OwnedSemaphorePermit>, PgSearchError> {
         let Some(limiter) = &self.limiter else {
             return Ok(None);
         };
         limiter
-            .acquire_with_timeout(timeout)
+            .acquire_until(deadline)
             .await
             .map(Some)
             .map_err(map_csv_error)
@@ -122,12 +121,22 @@ impl CsvExporter {
         Ok(columns)
     }
 
-    fn scan_policy(&self) -> ScanPolicy {
-        ScanPolicy {
+    fn export_deadline(&self) -> Instant {
+        Instant::now()
+            .checked_add(self.policy.timeout)
+            .unwrap_or_else(Instant::now)
+    }
+
+    fn scan_policy_for(&self, deadline: Instant) -> Result<ScanPolicy, PgSearchError> {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(PgSearchError::Timeout(crate::TimeoutStage::Export));
+        }
+        Ok(ScanPolicy {
             max_rows: self.policy.max_rows,
             batch_size: self.policy.batch_size,
-            timeout: self.policy.timeout,
-        }
+            timeout: remaining.min(self.policy.timeout),
+        })
     }
 
     pub async fn write_page<W>(
@@ -139,19 +148,17 @@ impl CsvExporter {
         W: AsyncWrite + Unpin,
     {
         self.validate_policy()?;
-        let _permit = self.acquire(self.policy.timeout).await?;
+        let deadline = self.export_deadline();
+        let _permit = self.acquire_until(deadline).await?;
         if page.data.len() > self.policy.max_rows as usize {
             return Err(PgSearchError::ScanLimitExceeded {
                 max_rows: self.policy.max_rows,
             });
         }
-        tokio::time::timeout(
-            self.policy.timeout,
-            write_rows(writer, &page.data, &self.columns),
-        )
-        .await
-        .map_err(|_| PgSearchError::Timeout(crate::TimeoutStage::Export))?
-        .map_err(map_csv_error)
+        timeout_at(deadline, write_rows(writer, &page.data, &self.columns))
+            .await
+            .map_err(|_| PgSearchError::Timeout(crate::TimeoutStage::Export))?
+            .map_err(map_csv_error)
     }
 
     /// Runs a bounded dynamic scan and writes escaped CSV to the caller's
@@ -168,7 +175,8 @@ impl CsvExporter {
         W: AsyncWrite + Unpin,
     {
         self.validate_policy()?;
-        let _permit = self.acquire(self.policy.timeout).await?;
+        let deadline = self.export_deadline();
+        let _permit = self.acquire_until(deadline).await?;
         search
             .observe::<E, _>(
                 "csv_export",
@@ -177,9 +185,17 @@ impl CsvExporter {
                     let plan =
                         QueryPlan::new(&query, scope, sift_query_core::QueryTarget::MapPage)?;
                     let columns = self.resolve_columns(&plan)?;
-                    let rows = search.scan_map_stream(&query, scope, self.scan_policy())?;
-                    self.write_stream::<E, W>(search, "csv_export", rows, &columns, writer)
-                        .await
+                    let scan_policy = self.scan_policy_for(deadline)?;
+                    let rows = search.scan_map_stream(&query, scope, scan_policy)?;
+                    self.write_stream::<E, W>(
+                        search,
+                        "csv_export",
+                        rows,
+                        &columns,
+                        writer,
+                        deadline,
+                    )
+                    .await
                 },
                 |count| *count as usize,
             )
@@ -200,7 +216,8 @@ impl CsvExporter {
         W: AsyncWrite + Unpin,
     {
         self.validate_policy()?;
-        let _permit = self.acquire(self.policy.timeout).await?;
+        let deadline = self.export_deadline();
+        let _permit = self.acquire_until(deadline).await?;
         search
             .observe::<E, _>(
                 "csv_export_rls",
@@ -209,10 +226,17 @@ impl CsvExporter {
                     let plan =
                         QueryPlan::new(&query, scope, sift_query_core::QueryTarget::MapPage)?;
                     let columns = self.resolve_columns(&plan)?;
-                    let rows =
-                        search.scan_map_stream_rls(context, &query, scope, self.scan_policy())?;
-                    self.write_stream::<E, W>(search, "csv_export_rls", rows, &columns, writer)
-                        .await
+                    let scan_policy = self.scan_policy_for(deadline)?;
+                    let rows = search.scan_map_stream_rls(context, &query, scope, scan_policy)?;
+                    self.write_stream::<E, W>(
+                        search,
+                        "csv_export_rls",
+                        rows,
+                        &columns,
+                        writer,
+                        deadline,
+                    )
+                    .await
                 },
                 |count| *count as usize,
             )
@@ -226,10 +250,11 @@ impl CsvExporter {
         mut rows: SearchStream<RowMap>,
         columns: &[CsvColumn],
         writer: &mut W,
+        deadline: Instant,
     ) -> Result<u32, PgSearchError> {
         let future = async {
             tracing::Span::current().record("rows_written", 0u64);
-            write_record(writer, columns.iter().map(|column| column.title.clone()))
+            write_record(writer, columns.iter().map(|column| column.title.as_str()))
                 .await
                 .map_err(map_csv_error)?;
             let mut count = 0_u32;
@@ -258,7 +283,7 @@ impl CsvExporter {
             writer.flush().await.map_err(PgSearchError::ExportIo)?;
             Ok(count)
         };
-        let result = tokio::time::timeout(self.policy.timeout, future)
+        let result = timeout_at(deadline, future)
             .await
             .map_err(|_| PgSearchError::Timeout(crate::TimeoutStage::Export))?;
         if result.is_err() {

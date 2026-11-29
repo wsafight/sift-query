@@ -207,22 +207,27 @@ impl PgSiftQuery {
         )?)?;
         let executor = self.clone();
         let context = context.clone();
-        let stream = Box::pin(async_stream::try_stream! {
-            let mut transaction=executor.begin_rls_inner(&context,policy.timeout).await?;
-            transaction.poisoned=true;
-            let deadline=transaction.deadline;
-            let connection=transaction.connection.as_mut().expect("active transaction");
-            let mut rows=sqlx::query_with(prepared.sql(),prepared.arguments).fetch(&mut **connection);
-            while let Some(row)=timeout_at(deadline,futures_util::TryStreamExt::try_next(&mut rows)).await.map_err(|_|PgSearchError::Timeout(TimeoutStage::Scan))?? {
-                let mut row=crate::postgres::decode::decode_map::<E>(&row,&plan)?;
-                executor.format_map_rows::<E>(std::slice::from_mut(&mut row))?;
-                yield row;
-            }
-            drop(rows);
-            transaction.poisoned=false;
-            transaction.finish().await?;
-        });
-        Ok(self.bound_scan(stream, policy))
+        Ok(self.bound_scan_with(policy, move |deadline| {
+            Box::pin(async_stream::try_stream! {
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    Err(PgSearchError::Timeout(TimeoutStage::Scan))?;
+                }
+                let mut transaction=executor.begin_rls_inner(&context,remaining.min(policy.timeout)).await?;
+                transaction.poisoned=true;
+                let deadline=transaction.deadline.min(deadline);
+                let connection=transaction.connection.as_mut().expect("active transaction");
+                let mut rows=sqlx::query_with(prepared.sql(),prepared.arguments).fetch(&mut **connection);
+                while let Some(row)=timeout_at(deadline,futures_util::TryStreamExt::try_next(&mut rows)).await.map_err(|_|PgSearchError::Timeout(TimeoutStage::Scan))?? {
+                    let mut row=crate::postgres::decode::decode_map::<E>(&row,&plan)?;
+                    executor.format_map_rows::<E>(std::slice::from_mut(&mut row))?;
+                    yield row;
+                }
+                drop(rows);
+                transaction.poisoned=false;
+                transaction.finish().await?;
+            })
+        }))
     }
     pub async fn begin_rls(
         &self,

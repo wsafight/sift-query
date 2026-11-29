@@ -4,6 +4,7 @@ use crate::{
 use futures_util::future::try_join_all;
 use sift_query_algorithm::TtlLruMap;
 use sift_query_core::RowValue;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -208,6 +209,9 @@ impl LabelEnricher {
         loader: Arc<dyn LabelLoader>,
         context: EnrichContext,
     ) -> Result<(String, Option<HashMap<String, String>>), ExtensionError> {
+        if ids.is_empty() {
+            return Ok((key, Some(HashMap::new())));
+        }
         let mut labels = HashMap::with_capacity(ids.len());
         let mut misses = Vec::new();
         if let Some(cache) = &self.cache {
@@ -294,8 +298,10 @@ impl LabelEnricher {
         for (source, key) in &self.bindings {
             let ids = groups.entry(key.clone()).or_default();
             for row in &page.data {
-                if let Some(id) = row.get(source).and_then(row_key) {
-                    ids.insert(id);
+                if let Some(id) = row.get(source).and_then(row_key)
+                    && !ids.contains(id.as_ref())
+                {
+                    ids.insert(id.into_owned());
                 }
             }
         }
@@ -315,7 +321,7 @@ impl LabelEnricher {
                 match row
                     .get(source)
                     .and_then(row_key)
-                    .and_then(|id| labels.get(&id))
+                    .and_then(|id| labels.get(id.as_ref()))
                 {
                     Some(label) => {
                         row.insert(target.clone(), RowValue::Text(label.clone()));
@@ -424,13 +430,13 @@ impl LabelLoader for DictionaryLabelLoader {
         Box::pin(async move { result })
     }
 }
-fn row_key(value: &RowValue) -> Option<String> {
+fn row_key(value: &RowValue) -> Option<Cow<'_, str>> {
     match value {
-        RowValue::Text(value) => Some(value.clone()),
-        RowValue::I32(value) => Some(value.to_string()),
-        RowValue::I64(value) => Some(value.to_string()),
+        RowValue::Text(value) => Some(Cow::Borrowed(value.as_str())),
+        RowValue::I32(value) => Some(Cow::Owned(value.to_string())),
+        RowValue::I64(value) => Some(Cow::Owned(value.to_string())),
         #[cfg(feature = "uuid")]
-        RowValue::Uuid(value) => Some(value.to_string()),
+        RowValue::Uuid(value) => Some(Cow::Owned(value.to_string())),
         _ => None,
     }
 }

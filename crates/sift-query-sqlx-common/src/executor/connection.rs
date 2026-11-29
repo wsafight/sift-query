@@ -2,7 +2,7 @@ use sift_query_core::{
     QueryInput, QueryTarget, RowValue, SearchEntity, SearchOptions, ServerScope,
 };
 use sqlx::{Database, FromRow};
-use tokio::time::{Instant, timeout_at};
+use tokio::time::timeout_at;
 
 use super::{PortableExecutor, decode_map, decode_summaries};
 use crate::{Backend, Page, SearchError, TimeoutStage, entity_cursor, map_cursor};
@@ -96,7 +96,7 @@ where
             .then(|| self.renderer.render_list(&plan))
             .transpose()?;
         let cluster = self.renderer.render_cluster(&plan, options)?;
-        let deadline = Instant::now() + self.timeout;
+        let deadline = self.deadline::<E>();
         let data = match list {
             Some(rendered) => {
                 let list_args = B::arguments(&rendered.binds)?;
@@ -187,7 +187,7 @@ where
             .then(|| self.renderer.render_list(&plan))
             .transpose()?;
         let cluster = self.renderer.render_cluster(&plan, options)?;
-        let deadline = Instant::now() + self.timeout;
+        let deadline = self.deadline::<E>();
         let mut data = match list {
             Some(rendered) => {
                 let list_args = B::arguments(&rendered.binds)?;

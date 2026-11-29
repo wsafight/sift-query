@@ -10,8 +10,7 @@ use std::sync::{Arc, OnceLock, RwLock};
 use sift_query_algorithm::BoundedLruMap;
 use sift_query_core::{
     AggregateFn, CursorValue, EntityMeta, FieldId, NodeId, Operator, OrderBy, PagingMode,
-    PredicateArena, PredicateNode, QueryPlan, ScalarValue, SearchEntity, SearchOptions, TypedList,
-    ValueType,
+    PredicateArena, PredicateNode, QueryPlan, ScalarValue, SearchEntity, SearchOptions, ValueType,
 };
 
 use crate::renderer::like_pattern;
@@ -291,9 +290,21 @@ impl Template {
                     .meta
                     .field(condition.field)
                     .ok_or(RenderError::UnknownField(condition.field.0))?;
-                let list = TypedList::new(field.value_type, condition.values.clone())
-                    .map_err(|error| RenderError::InvalidCondition(error.to_string()))?;
-                binds.extend(list.values);
+                if condition.values.is_empty() {
+                    return Err(RenderError::InvalidCondition(
+                        "list must not be empty".to_owned(),
+                    ));
+                }
+                if condition
+                    .values
+                    .iter()
+                    .any(|value| value.value_type() != field.value_type)
+                {
+                    return Err(RenderError::InvalidCondition(
+                        "list elements must have one type".to_owned(),
+                    ));
+                }
+                binds.extend(condition.values.iter().cloned());
                 continue;
             }
             let value = match *step {

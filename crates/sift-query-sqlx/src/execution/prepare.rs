@@ -17,6 +17,9 @@ impl PgSiftQuery {
         &self,
         rows: &mut [RowMap],
     ) -> Result<(), PgSearchError> {
+        if rows.is_empty() {
+            return Ok(());
+        }
         let mut error = None;
         self.policy.for_each_codec_binding::<E>(|field, codec| {
             if error.is_some() {

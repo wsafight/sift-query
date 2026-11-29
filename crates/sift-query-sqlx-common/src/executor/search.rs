@@ -3,7 +3,7 @@ use sift_query_core::{
     SearchOptions, ServerScope,
 };
 use sqlx::{Database, FromRow};
-use tokio::time::{Instant, timeout, timeout_at};
+use tokio::time::{timeout, timeout_at};
 
 use super::{PortableExecutor, decode_map, decode_summaries};
 use crate::{
@@ -102,27 +102,36 @@ where
         E: SearchEntity + Send + Unpin + for<'r> FromRow<'r, <B::Database as Database>::Row>,
         R: TypedPageEnricher<E>,
     {
-        let mut page = self.search(query, scope).await?;
-        let expected_rows = page.data.len();
-        page.data = timeout(
-            self.timeout,
-            enricher.enrich(
-                page.data,
-                EnrichContext {
-                    entity_name: E::META.entity_name,
-                    operation: "search_enriched",
+        self.observers
+            .observe(
+                E::META.entity_name,
+                "search_enriched",
+                async {
+                    let mut page = self.search(query, scope).await?;
+                    let expected_rows = page.data.len();
+                    page.data = timeout(
+                        self.effective_timeout::<E>(),
+                        enricher.enrich(
+                            page.data,
+                            EnrichContext {
+                                entity_name: E::META.entity_name,
+                                operation: "search_enriched",
+                            },
+                        ),
+                    )
+                    .await
+                    .map_err(|_| SearchError::Timeout(TimeoutStage::Enrichment))??;
+                    if page.data.len() != expected_rows {
+                        return Err(SearchError::Extension(ExtensionError::rejected(
+                            "typed_page_enricher",
+                            "enrichment must preserve row count",
+                        )));
+                    }
+                    Ok(page)
                 },
-            ),
-        )
-        .await
-        .map_err(|_| SearchError::Timeout(TimeoutStage::Enrichment))??;
-        if page.data.len() != expected_rows {
-            return Err(SearchError::Extension(ExtensionError::rejected(
-                "typed_page_enricher",
-                "enrichment must preserve row count",
-            )));
-        }
-        Ok(page)
+                |page| page.data.len(),
+            )
+            .await
     }
 
     pub async fn search_typed_with_scopes<E>(
@@ -163,7 +172,7 @@ where
             .then(|| self.renderer.render_list(&plan))
             .transpose()?;
         let cluster = self.renderer.render_cluster(&plan, options)?;
-        let deadline = Instant::now() + self.timeout;
+        let deadline = self.deadline::<E>();
         let mut conn = timeout_at(deadline, self.pool.acquire())
             .await
             .map_err(|_| SearchError::Timeout(TimeoutStage::PoolAcquire))??;
@@ -344,7 +353,7 @@ where
             .then(|| self.renderer.render_list(&plan))
             .transpose()?;
         let cluster = self.renderer.render_cluster(&plan, options)?;
-        let deadline = Instant::now() + self.timeout;
+        let deadline = self.deadline::<E>();
         let mut conn = timeout_at(deadline, self.pool.acquire())
             .await
             .map_err(|_| SearchError::Timeout(TimeoutStage::PoolAcquire))??;
@@ -438,7 +447,7 @@ where
         if plan.force_empty {
             return Ok(0);
         }
-        self.fetch_count(self.renderer.render_count(&plan)?).await
+        self.fetch_count::<E>(self.renderer.render_count(&plan)?).await
     }
 
     pub async fn search_authorized<E, C, P>(
@@ -485,11 +494,11 @@ where
 
     pub(crate) async fn fetch_typed<E>(&self, rendered: RenderedQuery) -> Result<Vec<E>, SearchError>
     where
-        E: Send + Unpin + for<'r> FromRow<'r, <B::Database as Database>::Row>,
+        E: SearchEntity + Send + Unpin + for<'r> FromRow<'r, <B::Database as Database>::Row>,
     {
         let args = B::arguments(&rendered.binds)?;
         timeout(
-            self.timeout,
+            self.effective_timeout::<E>(),
             sqlx::query_as_with::<B::Database, E, _>(sqlx::AssertSqlSafe(rendered.sql), args)
                 .fetch_all(&self.pool),
         )
@@ -508,7 +517,7 @@ where
     {
         let args = B::arguments(&rendered.binds)?;
         let rows = timeout(
-            self.timeout,
+            self.effective_timeout::<E>(),
             sqlx::query_with::<B::Database, _>(sqlx::AssertSqlSafe(rendered.sql), args)
                 .fetch_all(&self.pool),
         )
@@ -519,10 +528,10 @@ where
             .collect::<Result<Vec<_>, _>>()
     }
 
-    async fn fetch_count(&self, rendered: RenderedQuery) -> Result<i64, SearchError> {
+    async fn fetch_count<E: SearchEntity>(&self, rendered: RenderedQuery) -> Result<i64, SearchError> {
         let args = B::arguments(&rendered.binds)?;
         let row = timeout(
-            self.timeout,
+            self.effective_timeout::<E>(),
             sqlx::query_with::<B::Database, _>(sqlx::AssertSqlSafe(rendered.sql), args)
                 .fetch_one(&self.pool),
         )

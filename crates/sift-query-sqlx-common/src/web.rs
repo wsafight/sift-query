@@ -163,7 +163,8 @@ pub fn public_error(error: &SearchError) -> PublicError {
                 code: "invalid_query",
             }
         }
-        SearchError::Timeout(_) => PublicError {
+        SearchError::Timeout(_)
+        | SearchError::Extension(crate::ExtensionError::LabelTimeout) => PublicError {
             status: 504,
             code: "query_timeout",
         },
@@ -420,6 +421,10 @@ mod tests {
         let error = SearchError::ScanLimitExceeded { max_rows: 4 };
         assert_eq!(public_error(&error).code, "scan_limit_exceeded");
         assert!(!WebError::from(error).0.body().contains('4'));
+        let label_timeout = SearchError::Extension(crate::ExtensionError::LabelTimeout);
+        let mapped = public_error(&label_timeout);
+        assert_eq!(mapped.status, 504);
+        assert_eq!(mapped.code, "query_timeout");
     }
 
     #[tokio::test]

@@ -172,10 +172,22 @@ impl<B: Backend> PortableExecutor<B> {
         self.plan_with_scopes(query, scope, &GroupScope::unrestricted(), target)
     }
 
+    pub(crate) fn effective_timeout<E: SearchEntity>(&self) -> Duration {
+        let entity_timeout = Duration::from_millis(E::META.limits.timeout_ms);
+        self.timeout.min(entity_timeout)
+    }
+
+    pub(crate) fn deadline<E: SearchEntity>(&self) -> Instant {
+        Instant::now() + self.effective_timeout::<E>()
+    }
+
     pub(crate) fn format_map_rows<E: SearchEntity>(
         &self,
         rows: &mut [RowMap],
     ) -> Result<(), SearchError> {
+        if rows.is_empty() {
+            return Ok(());
+        }
         let mut error = None;
         self.policy.for_each_codec_binding::<E>(|field, codec| {
             if error.is_some() {

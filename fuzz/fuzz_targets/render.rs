@@ -87,12 +87,20 @@ impl SearchEntity for RenderEntity {
 }
 
 /// Collects every raw parameter value that is long enough to be a meaningful
-/// injection probe; short values legitimately collide with SQL keywords.
+/// injection probe. Values composed purely of uppercase SQL-keyword characters
+/// (like `ORDER BY` or `GROUP BY`) legitimately collide with rendered keyword
+/// sequences, so they cannot distinguish an inlining bug from valid SQL and
+/// are excluded; short values collide with keywords for the same reason.
 fn probe_values(raw: &RawParams) -> Vec<String> {
     raw.entries()
         .iter()
         .map(|(_, value)| value)
-        .filter(|value| value.len() >= 8)
+        .filter(|value| {
+            value.len() >= 8
+                && !value
+                    .bytes()
+                    .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b' ' || byte == b'_')
+        })
         .cloned()
         .collect()
 }

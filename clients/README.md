@@ -31,6 +31,17 @@ before a request is ever sent, then emits exactly the `RawParams` wire
 protocol, so GET/POST transport selection in `sift-query.ts` applies
 unchanged.
 
+## Fixture regeneration
+
+The test fixture `fixtures/user.describe.json` is generated from the real
+Rust metadata output, not hand-written. Regenerate it after metadata format
+changes with:
+
+```bash
+SIFT_WRITE_DESCRIBE_FIXTURE=1 cargo test -p sift-query-core --features metadata \
+  --test ecosystem write_typescript_fixture -- --ignored
+```
+
 ## Verifying
 
 ```bash

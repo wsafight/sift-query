@@ -1,67 +1,110 @@
 {
-  "version": 1,
-  "schemaFingerprint": "000000000000002a",
-  "policyFingerprint": "abcdef0123456789",
+  "encoding": {
+    "groups": "group.field; gexpr uses group names, & for AND and | for OR",
+    "projection": "comma separated public names; onlySelect and selectExclude are mutually exclusive",
+    "values": "strings; repeat keys or contiguous field-0,field-1 indices"
+  },
   "fields": [
     {
+      "cursorNonNull": false,
+      "filterable": true,
       "name": "id",
-      "valueType": "I64",
-      "filterable": true,
+      "operators": [
+        {
+          "arity": "1",
+          "inputType": "I64",
+          "name": "eq"
+        },
+        {
+          "arity": "2",
+          "inputType": "I64",
+          "name": "bt"
+        },
+        {
+          "arity": "1..N",
+          "inputType": "I64",
+          "name": "il"
+        },
+        {
+          "arity": "0",
+          "inputType": "I64",
+          "name": "nl"
+        }
+      ],
+      "orderInput": null,
+      "selectable": true,
       "sortable": true,
-      "cursorNonNull": true,
-      "selectable": true,
-      "operators": [
-        {"name": "eq", "arity": 1, "inputType": "I64"},
-        {"name": "il", "arity": -1, "inputType": "I64"}
-      ]
+      "valueType": "I64"
     },
     {
+      "cursorNonNull": false,
+      "filterable": true,
       "name": "name",
-      "valueType": "Text",
-      "filterable": true,
-      "sortable": false,
-      "cursorNonNull": false,
-      "selectable": true,
       "operators": [
-        {"name": "eq", "arity": 1, "inputType": "Text"},
-        {"name": "sw", "arity": 1, "inputType": "Text"}
-      ]
+        {
+          "arity": "1",
+          "inputType": "Text",
+          "name": "eq"
+        },
+        {
+          "arity": "1",
+          "inputType": "Text",
+          "name": "sw"
+        }
+      ],
+      "orderInput": null,
+      "selectable": true,
+      "sortable": true,
+      "valueType": "Text"
     },
     {
-      "name": "status",
-      "valueType": "I32",
+      "cursorNonNull": false,
       "filterable": true,
-      "sortable": false,
-      "cursorNonNull": false,
-      "selectable": true,
+      "name": "score",
       "operators": [
-        {"name": "eq", "arity": 1, "inputType": "I32"}
-      ]
-    },
-    {
-      "name": "internal",
-      "valueType": "Text",
-      "filterable": false,
-      "sortable": false,
-      "cursorNonNull": false,
-      "selectable": false,
-      "operators": []
+        {
+          "arity": "1",
+          "inputType": "I32",
+          "name": "eq"
+        },
+        {
+          "arity": "1",
+          "inputType": "I32",
+          "name": "ge"
+        },
+        {
+          "arity": "2",
+          "inputType": "I32",
+          "name": "bt"
+        },
+        {
+          "arity": "1..N",
+          "inputType": "I32",
+          "name": "il"
+        }
+      ],
+      "orderInput": null,
+      "selectable": true,
+      "sortable": true,
+      "valueType": "I32"
     }
   ],
-  "paging": {"maxPageSize": 100, "maxOffset": 20000, "cursor": true},
-  "parameters": {
-    "page": "page",
-    "size": "size",
-    "offset": "offset",
-    "cursor": "cursor",
-    "orderBy": "orderBy",
-    "onlySelect": "onlySelect",
-    "selectExclude": "selectExclude",
-    "groupExpression": "gexpr"
+  "paging": {
+    "cursor": false,
+    "maxOffset": 20000,
+    "maxPageSize": 100
   },
-  "encoding": {
-    "values": "strings; repeat keys or contiguous field-0,field-1 indices",
-    "groups": "group.field; gexpr uses group names, & for AND and | for OR",
-    "projection": "comma separated public names; onlySelect and selectExclude are mutually exclusive"
-  }
+  "parameters": {
+    "cursor": "cursor",
+    "groupExpression": "gexpr",
+    "offset": "offset",
+    "onlySelect": "onlySelect",
+    "orderBy": "orderBy",
+    "page": "page",
+    "selectExclude": "selectExclude",
+    "size": "size"
+  },
+  "policyFingerprint": "be411798b6380bb2",
+  "schemaFingerprint": "0000000000000001",
+  "version": 1
 }

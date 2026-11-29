@@ -1,7 +1,7 @@
 #![cfg(any(feature = "metadata", feature = "rsql"))]
 mod support;
 use sift_query_core::*;
-use support::CursorEntity;
+use support::{CursorEntity, TestEntity};
 #[cfg(feature = "rsql")]
 struct RsqlEntity;
 #[cfg(feature = "rsql")]
@@ -22,6 +22,24 @@ impl SearchEntity for RsqlEntity {
         }],
         ..*CursorEntity::META
     };
+}
+
+/// Regenerates the TypeScript client fixture from the real metadata output.
+/// Run explicitly with:
+/// `SIFT_WRITE_DESCRIBE_FIXTURE=1 cargo test -p sift-query-core --features metadata --test ecosystem write_typescript_fixture -- --ignored`
+#[cfg(feature = "metadata")]
+#[test]
+#[ignore = "fixture regeneration is an explicit maintainer action"]
+fn write_typescript_fixture() {
+    if std::env::var("SIFT_WRITE_DESCRIBE_FIXTURE").is_err() {
+        return;
+    }
+    let policy = QueryPolicy::default();
+    let description = metadata::describe::<TestEntity>(&policy).unwrap();
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../clients/fixtures/user.describe.json");
+    std::fs::write(&path, serde_json::to_string_pretty(&description).unwrap()).unwrap();
+    eprintln!("wrote {}", path.display());
 }
 
 #[cfg(feature = "metadata")]

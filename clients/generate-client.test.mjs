@@ -10,11 +10,11 @@ const fixture = JSON.parse(readFileSync(new URL("./fixtures/user.describe.json",
 
 test("generator emits typed fields, operators, values and metadata", () => {
   const output = generateClient(fixture, "User");
-  assert.match(output, /export type UserField = "id" \| "name" \| "status" \| "internal";/);
-  assert.match(output, /"id": "eq" \| "il";/);
-  assert.match(output, /"internal": never;/);
-  assert.match(output, /"status": number;/);
-  assert.match(output, /schemaFingerprint: "000000000000002a"/);
+  assert.match(output, /export type UserField = "id" \| "name" \| "score";/);
+  assert.match(output, /"id": "eq" \| "bt" \| "il" \| "nl";/);
+  assert.match(output, /"name": "eq" \| "sw";/);
+  assert.match(output, /"score": number;/);
+  assert.match(output, /schemaFingerprint: "0000000000000001"/);
   assert.match(output, /export function createUserQuery/);
   assert.match(output, /export function assertUserFresh/);
 });
@@ -43,12 +43,12 @@ test("generated module executes against the runtime with guards intact", async (
   const query = module.createUserQuery().where("id", 1, "eq").where("name", "a", "sw").size(10);
   assert.equal(query.toQueryString(), "id=1&name=a&name-op=sw&size=10");
   assert.throws(() => module.createUserQuery().where("name", "a", "il"), RangeError);
-  assert.throws(() => module.createUserQuery().onlySelect("internal"), RangeError);
+  assert.throws(() => module.createUserQuery().where("name", "a", "ge"), RangeError);
   assert.throws(
-    () => module.assertUserFresh({ schemaFingerprint: "drifted", policyFingerprint: "abcdef0123456789" }),
+    () => module.assertUserFresh({ schemaFingerprint: "drifted", policyFingerprint: "be411798b6380bb2" }),
     /schema drifted/,
   );
-  module.assertUserFresh({ schemaFingerprint: "000000000000002a", policyFingerprint: "abcdef0123456789" });
+  module.assertUserFresh({ schemaFingerprint: "0000000000000001", policyFingerprint: "be411798b6380bb2" });
 });
 
 test("CLI writes the same output as the library function", () => {

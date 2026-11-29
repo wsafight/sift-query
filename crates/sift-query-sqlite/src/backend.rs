@@ -1,7 +1,7 @@
 use sift_query_core::{RowValue, ScalarValue, ValueType};
 use sift_query_sqlx_common::{Backend, Dialect, SearchError};
 use sqlx::sqlite::{Sqlite, SqliteArguments, SqliteRow};
-use sqlx::{Arguments, Row};
+use sqlx::{Arguments, Column, ColumnIndex, Row};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SqliteBackend;
@@ -23,7 +23,24 @@ impl Backend for SqliteBackend {
         column: &str,
         value_type: ValueType,
     ) -> Result<RowValue, SearchError> {
-        decode_value(row, column, value_type)
+        decode_value(row, column, column, value_type)
+    }
+
+    fn decode_index(
+        row: &SqliteRow,
+        index: usize,
+        column: &str,
+        value_type: ValueType,
+    ) -> Result<RowValue, SearchError> {
+        if row
+            .columns()
+            .get(index)
+            .is_some_and(|col| col.name() == column)
+        {
+            decode_value(row, index, column, value_type)
+        } else {
+            decode_value(row, column, column, value_type)
+        }
     }
 
     fn count(row: &SqliteRow) -> Result<i64, SearchError> {
@@ -67,14 +84,15 @@ fn add_argument(args: &mut SqliteArguments, value: &ScalarValue) -> Result<(), S
     Ok(())
 }
 
-fn decode_value(
+fn decode_value<I: ColumnIndex<SqliteRow> + Copy>(
     row: &SqliteRow,
+    index: I,
     column: &str,
     value_type: ValueType,
 ) -> Result<RowValue, SearchError> {
     macro_rules! decode {
         ($ty:ty, $variant:ident) => {
-            row.try_get::<Option<$ty>, _>(column)
+            row.try_get::<Option<$ty>, _>(index)
                 .map(|v| v.map_or(RowValue::Null, RowValue::$variant))
                 .map_err(|e| SearchError::Decode {
                     column: column.to_owned(),
@@ -102,7 +120,7 @@ fn decode_value(
         ValueType::Uuid => decode!(uuid::Uuid, Uuid),
         #[cfg(feature = "json")]
         ValueType::Json => row
-            .try_get::<Option<sqlx::types::Json<serde_json::Value>>, _>(column)
+            .try_get::<Option<sqlx::types::Json<serde_json::Value>>, _>(index)
             .map(|v| v.map_or(RowValue::Null, |v| RowValue::Json(v.0)))
             .map_err(|e| SearchError::Decode {
                 column: column.to_owned(),

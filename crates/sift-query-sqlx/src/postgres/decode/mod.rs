@@ -1,6 +1,6 @@
 use sift_query_core::{AggregateFn, RowValue, SearchEntity, SearchOptions, ValueType};
-use sqlx::Row;
 use sqlx::postgres::PgRow;
+use sqlx::{Column, ColumnIndex, Row};
 
 use crate::{DecodeError, PgSearchError, RowMap, SummaryValue};
 
@@ -9,7 +9,7 @@ pub(crate) fn decode_map<E: SearchEntity>(
     plan: &sift_query_core::QueryPlan<E>,
 ) -> Result<RowMap, DecodeError> {
     let mut output = RowMap::with_capacity(plan.projection.len());
-    for field_id in &plan.projection {
+    for (index, field_id) in plan.projection.iter().enumerate() {
         let field = plan.meta.field(*field_id).ok_or_else(|| DecodeError {
             column: format!("#{}", field_id.0),
             reason: "unknown projected field".to_owned(),
@@ -18,10 +18,16 @@ pub(crate) fn decode_map<E: SearchEntity>(
             column: field.public_name.to_owned(),
             reason: "projected field has no result alias".to_owned(),
         })?;
-        output.insert(
-            field.public_name.to_owned(),
-            decode_row_value(row, alias, field.value_type)?,
-        );
+        let value = if row
+            .columns()
+            .get(index)
+            .is_some_and(|col| col.name() == alias)
+        {
+            decode_row_value_with(row, index, alias, field.value_type)?
+        } else {
+            decode_row_value_with(row, alias, alias, field.value_type)?
+        };
+        output.insert(field.public_name.to_owned(), value);
     }
     Ok(output)
 }
@@ -55,14 +61,24 @@ pub(crate) fn decode_summaries<E: SearchEntity>(
     Ok(summaries)
 }
 
+#[allow(dead_code)]
 pub(crate) fn decode_row_value(
     row: &PgRow,
     alias: &str,
     value_type: ValueType,
 ) -> Result<RowValue, DecodeError> {
+    decode_row_value_with(row, alias, alias, value_type)
+}
+
+fn decode_row_value_with<I: ColumnIndex<PgRow> + Copy>(
+    row: &PgRow,
+    index: I,
+    alias: &str,
+    value_type: ValueType,
+) -> Result<RowValue, DecodeError> {
     macro_rules! decode {
         ($type:ty, $variant:ident) => {
-            row.try_get::<Option<$type>, _>(alias)
+            row.try_get::<Option<$type>, _>(index)
                 .map(|value| value.map_or(RowValue::Null, RowValue::$variant))
                 .map_err(|error| DecodeError {
                     column: alias.to_owned(),
@@ -100,7 +116,7 @@ pub(crate) fn decode_row_value(
         ValueType::Network => decode!(ipnet::IpNet, Network),
         #[cfg(feature = "postgres-types")]
         ValueType::Int8Range => row
-            .try_get::<Option<crate::PgInt8Range>, _>(alias)
+            .try_get::<Option<crate::PgInt8Range>, _>(index)
             .map(|value| value.map_or(RowValue::Null, |value| RowValue::Int8Range(value.0)))
             .map_err(|error| DecodeError {
                 column: alias.to_owned(),

@@ -19,6 +19,17 @@ pub trait Backend: std::fmt::Debug + Clone + Send + Sync + 'static {
         value_type: ValueType,
     ) -> Result<RowValue, SearchError>;
 
+    /// Decodes a projected column by positional index when its name matches
+    /// `column`, avoiding per-cell column-name hash lookups on hot paths.
+    fn decode_index(
+        row: &<Self::Database as Database>::Row,
+        _index: usize,
+        column: &str,
+        value_type: ValueType,
+    ) -> Result<RowValue, SearchError> {
+        Self::decode(row, column, value_type)
+    }
+
     fn decode_summary(
         row: &<Self::Database as Database>::Row,
         column: &str,

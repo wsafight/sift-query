@@ -304,7 +304,7 @@ pub(crate) fn decode_map<B: Backend, E: SearchEntity>(
     plan: &QueryPlan<E>,
 ) -> Result<RowMap, SearchError> {
     let mut output = indexmap::IndexMap::with_capacity(plan.projection.len());
-    for field_id in &plan.projection {
+    for (index, field_id) in plan.projection.iter().enumerate() {
         let field = plan.meta.field(*field_id).ok_or(SearchError::Decode {
             column: field_id.0.to_string(),
             reason: "unknown field".to_owned(),
@@ -315,7 +315,7 @@ pub(crate) fn decode_map<B: Backend, E: SearchEntity>(
         })?;
         output.insert(
             field.public_name.to_owned(),
-            B::decode(row, alias, field.value_type)?,
+            B::decode_index(row, index, alias, field.value_type)?,
         );
     }
     Ok(output)

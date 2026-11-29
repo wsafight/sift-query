@@ -1,3 +1,6 @@
+mod ndjson;
+pub use ndjson::{NdjsonExportDescriptor, NdjsonExportPolicy, NdjsonExporter};
+
 use futures_util::StreamExt;
 use sift_query_core::{QueryInput, QueryPlan, SearchEntity, ServerScope};
 pub use sift_query_sqlx_common::{CsvColumn, CsvExportPolicy};

@@ -18,10 +18,10 @@ use tokio::sync::Semaphore;
 use tokio::time::Instant;
 
 use crate::{
-    Backend, CsvColumn, CsvExportPolicy, ExportLimiter, Extensions, Observers, Page, PageEnricher,
-    QueryObserver, Renderer, RowMap, ScanPolicy, SearchError, SummaryValue, TimeoutStage,
-    default_scan_gates, export_csv_stream_until, resolve_export_columns, summary_output_type,
-    validate_export_policy,
+    Backend, CsvColumn, CsvExportPolicy, ExportLimiter, Extensions, NdjsonExportPolicy, Observers,
+    Page, PageEnricher, QueryObserver, Renderer, RowMap, ScanPolicy, SearchError, SummaryValue,
+    TimeoutStage, default_scan_gates, export_csv_stream_until, export_ndjson_stream_until,
+    resolve_export_columns, summary_output_type, validate_export_policy,
 };
 
 /// Generic `SQLx` query executor shared by portable backends implementing [`Backend`].
@@ -258,6 +258,54 @@ impl<B: Backend> PortableExecutor<B> {
         export_csv_stream_until::<E, W>(
             policy,
             &columns,
+            &self.observers,
+            &self.extensions,
+            rows,
+            writer,
+            deadline,
+        )
+        .await
+    }
+
+    pub async fn export_ndjson<E, W>(
+        &self,
+        policy: NdjsonExportPolicy,
+        limiter: Option<&ExportLimiter>,
+        query: impl QueryInput<E>,
+        scope: &ServerScope<E>,
+        writer: &mut W,
+    ) -> Result<u32, SearchError>
+    where
+        E: SearchEntity + Send + Unpin + 'static,
+        W: AsyncWrite + Unpin,
+        for<'c> &'c mut <B::Database as Database>::Connection:
+            sqlx::Executor<'c, Database = B::Database>,
+        <B::Database as Database>::Arguments: sqlx::IntoArguments<B::Database>,
+    {
+        validate_export_policy(policy.max_rows, policy.timeout, policy.batch_size)?;
+        let deadline = Instant::now()
+            .checked_add(policy.timeout)
+            .unwrap_or_else(Instant::now);
+        let _permit = match limiter {
+            Some(limiter) => Some(limiter.acquire_until(deadline).await?),
+            None => None,
+        };
+        let query = query.into_user_query(&self.policy)?;
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(SearchError::Timeout(TimeoutStage::Export));
+        }
+        let rows = self.scan_map_stream(
+            &query,
+            scope,
+            ScanPolicy {
+                max_rows: policy.max_rows,
+                batch_size: policy.batch_size,
+                timeout: remaining.min(policy.timeout),
+            },
+        )?;
+        export_ndjson_stream_until::<E, W>(
+            policy,
             &self.observers,
             &self.extensions,
             rows,

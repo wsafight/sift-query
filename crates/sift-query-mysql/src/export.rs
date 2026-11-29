@@ -1,8 +1,10 @@
 use sift_query_core::{ConfigError, QueryInput, SearchEntity, ServerScope};
-use sift_query_sqlx_common::{ExportLimiter, write_csv_page};
+use sift_query_sqlx_common::{ExportLimiter, write_csv_page, write_ndjson_page};
 use tokio::io::AsyncWrite;
 
-use crate::{CsvColumn, CsvExportPolicy, MySqlSiftQuery, Page, RowMap, SearchError};
+use crate::{
+    CsvColumn, CsvExportPolicy, MySqlSiftQuery, NdjsonExportPolicy, Page, RowMap, SearchError,
+};
 
 #[derive(Debug, Clone)]
 pub struct CsvExporter {
@@ -76,6 +78,60 @@ impl CsvExporter {
                 scope,
                 writer,
             )
+            .await
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct NdjsonExporter {
+    policy: NdjsonExportPolicy,
+    limiter: Option<ExportLimiter>,
+}
+
+impl NdjsonExporter {
+    #[must_use]
+    pub const fn new(policy: NdjsonExportPolicy) -> Self {
+        Self {
+            policy,
+            limiter: None,
+        }
+    }
+
+    #[must_use]
+    pub const fn policy(&self) -> NdjsonExportPolicy {
+        self.policy
+    }
+
+    pub fn with_concurrency(mut self, maximum: usize) -> Result<Self, ConfigError> {
+        self.limiter = Some(ExportLimiter::new(maximum)?);
+        Ok(self)
+    }
+
+    pub async fn write_page<W>(
+        &self,
+        writer: &mut W,
+        page: &Page<RowMap>,
+    ) -> Result<u32, SearchError>
+    where
+        W: AsyncWrite + Unpin,
+    {
+        write_ndjson_page(self.policy, self.limiter.as_ref(), writer, page).await
+    }
+
+    pub async fn export<E, W>(
+        &self,
+        search: &MySqlSiftQuery,
+        query: impl QueryInput<E>,
+        scope: &ServerScope<E>,
+        writer: &mut W,
+    ) -> Result<u32, SearchError>
+    where
+        E: SearchEntity + Send + Unpin + 'static,
+        W: AsyncWrite + Unpin,
+    {
+        search
+            .inner
+            .export_ndjson(self.policy, self.limiter.as_ref(), query, scope, writer)
             .await
     }
 }

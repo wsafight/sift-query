@@ -18,7 +18,7 @@ pub mod web {
 }
 
 pub use backend::SqliteBackend;
-pub use export::CsvExporter;
+pub use export::{CsvExporter, NdjsonExporter};
 pub use router::SqlitePoolRouter;
 pub use sift_query_sqlx_common::{
     BackendCapability, BackendCapabilitySet, BackendKind, PoolRouteError, PoolSelector,
@@ -26,6 +26,7 @@ pub use sift_query_sqlx_common::{
 };
 pub use sift_query_sqlx_common::{
     CsvColumn, CsvExportDescriptor, CsvExportPolicy, CursorPage, DictionaryLabelLoader,
+    NdjsonExportDescriptor, NdjsonExportPolicy,
     EnrichContext, ExportLimiter, ExtensionError, ExtensionFuture, Label, LabelEnricher,
     LabelFailurePolicy, LabelLoader, LabelTarget, MissingLabelPolicy, Page, PageEnricher,
     QueryObservation, QueryObserver, RowMap, SearchError, SummaryValue, TimeoutStage,

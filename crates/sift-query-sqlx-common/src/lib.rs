@@ -8,6 +8,7 @@ mod enrichment;
 mod error;
 mod executor;
 mod export;
+mod ndjson;
 mod observe;
 mod page;
 mod renderer;
@@ -35,6 +36,10 @@ pub use error::{SearchError, TimeoutStage};
 pub use executor::PortableExecutor;
 pub use export::{
     export_csv_stream, export_csv_stream_until, resolve_export_columns, write_csv_page,
+};
+pub use ndjson::{
+    NdjsonExportDescriptor, NdjsonExportPolicy, export_ndjson_stream_until, write_ndjson_batch,
+    write_ndjson_page,
 };
 pub use observe::{Observers, QueryObservation, QueryObserver};
 pub use page::{CursorPage, Page};

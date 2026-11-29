@@ -29,7 +29,10 @@ pub use error::{DecodeError, PgSearchError, RenderError, SchemaValidationError, 
 pub use execution::strategy::{CountStrategy, ExecutionStrategy, SnapshotIsolation};
 pub use execution::stream::{ScanFuture, ScanPolicy, SearchStream};
 pub use execution::{CursorPage, Page, PgExecutionPolicy, PgSiftQuery, RowMap, SummaryValue};
-pub use export::{CsvColumn, CsvExportPolicy, CsvExporter};
+pub use export::{
+    CsvColumn, CsvExportPolicy, CsvExporter, NdjsonExportDescriptor, NdjsonExportPolicy,
+    NdjsonExporter,
+};
 pub use facet::{FacetPage, FacetResultSet};
 pub use observe::{QueryObservation, QueryObserver};
 pub use postgres::sum::{PgSumType, PgSummaryValue};

@@ -1,7 +1,7 @@
 extern crate sift_query_core as sift_query;
 use sift_query_core::{FieldId, FieldRef, RawParams, RowValue, ScalarKind, ServerScope};
 use sift_query_derive::SearchEntity;
-use sift_query_sqlite::SqliteSiftQuery;
+use sift_query_sqlite::{NdjsonExportPolicy, NdjsonExporter, SqliteSiftQuery};
 
 #[allow(dead_code)]
 #[derive(Debug, sqlx::FromRow, SearchEntity)]
@@ -69,5 +69,16 @@ async fn sqlite_sum_evaluates_filtered_and_empty_scopes() {
             .await
             .unwrap(),
         None
+    );
+
+    let mut buffer = Vec::new();
+    let exported = NdjsonExporter::new(NdjsonExportPolicy::default())
+        .export(&search, &filtered, &ServerScope::unrestricted(), &mut buffer)
+        .await
+        .unwrap();
+    assert_eq!(exported, 2);
+    assert_eq!(
+        String::from_utf8(buffer).unwrap(),
+        "{\"id\":2,\"points\":20}\n{\"id\":3,\"points\":35}\n"
     );
 }

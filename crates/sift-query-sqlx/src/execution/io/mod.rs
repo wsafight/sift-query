@@ -339,6 +339,9 @@ async fn set_statement_timeout(
     is_local: bool,
 ) -> Result<PoolConnection<Postgres>, PgSearchError> {
     let remaining = deadline.saturating_duration_since(Instant::now());
+    if remaining.is_zero() {
+        return Err(PgSearchError::Timeout(stage));
+    }
     let milliseconds = remaining.as_millis().saturating_sub(10).max(1);
     let milliseconds = u64::try_from(milliseconds).unwrap_or(u64::MAX);
     let result = timeout_at(

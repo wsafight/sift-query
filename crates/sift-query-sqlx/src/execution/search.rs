@@ -187,7 +187,7 @@ impl PgSiftQuery {
                 let mut page = self.search(query, scope).await?;
                 let expected_rows = page.data.len();
                 page.data = tokio::time::timeout(
-                    self.execution.timeout,
+                    self.effective_timeout::<E>(),
                     enricher.enrich(
                         page.data,
                         crate::EnrichContext {

@@ -10,7 +10,7 @@ const SIGNATURE_BYTES: usize = 32;
 
 #[derive(Clone)]
 pub struct CursorCodec {
-    key: Vec<u8>,
+    mac: HmacSha256,
 }
 
 impl fmt::Debug for CursorCodec {
@@ -30,7 +30,9 @@ impl CursorCodec {
                 "cursor signing key must contain at least 32 bytes".to_owned(),
             ));
         }
-        Ok(Self { key: key.to_vec() })
+        let mac = HmacSha256::new_from_slice(key)
+            .map_err(|_| ConfigError::Invalid("invalid cursor signing key".to_owned()))?;
+        Ok(Self { mac })
     }
 
     pub fn encode<E: SearchEntity>(
@@ -41,7 +43,7 @@ impl CursorCodec {
         if order.len() != values.len() || order.len() > usize::from(u8::MAX) {
             return Err(invalid_cursor("cursor value count does not match ordering"));
         }
-        let mut payload = Vec::new();
+        let mut payload = Vec::with_capacity(10 + order.len() * 16 + SIGNATURE_BYTES);
         payload.push(VERSION);
         payload.extend_from_slice(&E::META.schema_fingerprint.to_be_bytes());
         payload.push(u8::try_from(order.len()).map_err(|_| invalid_cursor("too many keys"))?);
@@ -60,8 +62,7 @@ impl CursorCodec {
             });
             encode_value(value, &mut payload)?;
         }
-        let mut mac = HmacSha256::new_from_slice(&self.key)
-            .map_err(|_| invalid_cursor("invalid signing key"))?;
+        let mut mac = self.mac.clone();
         mac.update(&payload);
         payload.extend_from_slice(&mac.finalize().into_bytes());
         Ok(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload))
@@ -80,8 +81,7 @@ impl CursorCodec {
         }
         let split = bytes.len() - SIGNATURE_BYTES;
         let (payload, signature) = bytes.split_at(split);
-        let mut mac = HmacSha256::new_from_slice(&self.key)
-            .map_err(|_| invalid_cursor("invalid signing key"))?;
+        let mut mac = self.mac.clone();
         mac.update(payload);
         mac.verify_slice(signature)
             .map_err(|_| invalid_cursor("cursor signature is invalid"))?;

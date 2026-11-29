@@ -8,9 +8,13 @@ impl PgSiftQuery {
         ParamParser::new(&self.policy)?.parse(raw)
     }
 
-    pub(crate) fn deadline<E: SearchEntity>(&self) -> Instant {
+    pub(crate) fn effective_timeout<E: SearchEntity>(&self) -> Duration {
         let entity_timeout = Duration::from_millis(E::META.limits.timeout_ms);
-        Instant::now() + self.execution.timeout.min(entity_timeout)
+        self.execution.timeout.min(entity_timeout)
+    }
+
+    pub(crate) fn deadline<E: SearchEntity>(&self) -> Instant {
+        Instant::now() + self.effective_timeout::<E>()
     }
 
     pub(crate) fn format_map_rows<E: SearchEntity>(

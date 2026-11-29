@@ -105,4 +105,6 @@ core、derive、sqlx 已按职责目录重组，公开导入路径保持兼容�
 
 0.1.0 的 PostgreSQL 17、MySQL 8.4、MariaDB 11.4、SQLite 与 TypeScript 发布 CI 已通过；8 个库 crate 已发布，注册表安装及独立 SQLite 查询已验证。源码标签、CI 链接和注册表核对记录见 [发布指南](./11-RELEASE-AND-BACKENDS.md)。私密安全报告已启用。
 
-剩余验证为目标部署硬件上的 cache/parallel/snapshot/cursor/stream/window benchmark 报告、峰值内存与并发负载，以及完整 MySQL/MariaDB 取消和输出失败故障矩阵。这些部署验证不改变已发布的 0.1.0 功能边界。
+MySQL/MariaDB 取消与输出失败故障矩阵已完成：11 个集成测试覆盖 list/cluster 超时、scan/export 预算截止、流中途取消的连接释放、typed/map 解码失配、小数 DECIMAL 整数汇总拒绝、缺表 SQL 错误及每条取消路径后的连接池存活，并在 CI 中同时跑 MySQL 8.4 与 MariaDB 11.4。稳态内存画像已由 memory_profile 提供：解析/渲染、模板缓存高基数淘汰、CSV 批量导出三个场景热身后 RSS 零增长，并并入性能基线采集脚本。
+
+剩余验证为目标部署硬件上的 cache/parallel/snapshot/cursor/stream/window benchmark 归档、并发负载与 fault injection。这些部署验证不改变已发布的功能边界。

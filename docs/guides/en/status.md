@@ -18,8 +18,12 @@ Shared caches, precomputed validation/codec bindings and allocation reductions a
 
 Release CI passed PostgreSQL 17, MySQL 8.4, MariaDB 11.4, SQLite and TypeScript checks. Registry archives and independent installations were verified. Read [release evidence](release.md) and [the changelog](../../../CHANGELOG.md).
 
+## Completed validation since 0.2.0
+
+The MySQL/MariaDB cancellation and output-failure matrix is complete: 11 integration tests cover list/cluster timeouts, scan/export budget deadlines, mid-flight stream cancellation with connection release, typed/map decode mismatches, fractional decimal summary rejection, missing-table errors, and pool survival after every cancellation path, running in CI against both MySQL 8.4 and MariaDB 11.4. A steady-state memory profile (`memory_profile`) shows zero RSS growth after warmup across parse/render loops, high-cardinality template-cache eviction, and batched CSV export, and is archived by the baseline script.
+
 ## Remaining validation
 
-Complete MySQL/MariaDB cancellation and output-failure matrices, target-hardware load/peak-memory validation and production benchmark archives remain deployment work. The current published release does not promise general availability stability or a fully tested fault matrix.
+Target-hardware load validation, concurrency/fault-injection checks, and archived production benchmark reports remain deployment work. The current published release does not promise general availability stability.
 
 Chinese specifications include detailed historical implementation notes; release evidence supersedes earlier statements that remote CI or publication had not yet happened.

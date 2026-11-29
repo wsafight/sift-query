@@ -20,6 +20,10 @@ Enable `rls`, declare allowed setting keys and roles with `RlsConfig`, and const
 
 RLS adds intentional transaction cost and does not replace `ServerScope`. Application migrations own tables, RLS policies, roles and grants. Use a role constrained by RLS, rather than a superuser or BYPASSRLS role.
 
+## Generated TypeScript clients
+
+`clients/generate-client.mjs` turns a describe document into a typed TypeScript client next to the `sift-query.ts` runtime: per-field value and operator types, a metadata-checked builder subclass, and a startup fingerprint drift check. See [clients/README.md](../../../clients/README.md) for the generation and drift workflow.
+
 ## Streams and caller-owned transactions
 
 RLS scan/CSV entry points retain row, deadline and concurrency budgets. `context.apply_to(&mut transaction)` supports caller-owned transactions, whose success/failure/cancellation cleanup remains the application's responsibility. Use separate transactions for separate authorization contexts.

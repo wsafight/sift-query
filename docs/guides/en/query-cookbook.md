@@ -35,3 +35,42 @@ A normal `search` returns page data and total count. Use `search_list` when you 
 ## Extend the entity deliberately
 
 The quick-start entity does not allow `Contain`, range operators or sorting by name. Add those capabilities on the server before accepting such parameters. For grouped conditions, aggregates, `HAVING`, DISTINCT and signed-cursor requirements, read [Query semantics](semantics.md).
+
+## Query across joined tables
+
+An entity's `from` clause is server-declared SQL, so it may join tables. Fields reference joined columns through their qualified names:
+
+```rust
+#[derive(Debug, sqlx::FromRow, SearchEntity)]
+#[search_entity(
+    from = "users u JOIN orders o ON o.user_id = u.id",
+    default_order = "id:asc",
+    stable_order = "id:asc"
+)]
+struct UserOrder {
+    #[search_field(column = "u.id", sortable, operators = [Eq, InList])]
+    id: i64,
+    #[search_field(column = "u.city", operators = [Eq, InList])]
+    city: String,
+    #[search_field(column = "o.total", operators = [Eq, Ge, Le])]
+    order_total: i64,
+}
+```
+
+Clients filter, sort, and paginate the joined read model exactly like a single-table entity. Keep the join server-owned: the request can never influence join structure, table names, or column names.
+
+**One-to-many fan-out.** When the join multiplies rows (one user, several orders), rows, `COUNT`, and pagination operate on the *joined* row set — the example above reports three rows for two users. If you need per-user pagination instead, either query the user entity directly and use a server-declared `EXISTS`/`NOT EXISTS` predicate on orders, or model the read side as a grouped entity. Do not paper over fan-out with `DISTINCT` unless the distinct projection semantics are what you actually want.
+
+## Declare computed columns
+
+A `column` is a server-declared SQL expression, so derived values such as concatenations, casing, or arithmetic can be filtered, selected, and sorted like ordinary columns:
+
+```rust
+#[search_field(
+    column = "u.first || ' ' || u.last",
+    operators = [Eq, StartWith, Contain]
+)]
+full_name: String,
+```
+
+The expression is embedded verbatim into `SELECT`, `WHERE` (through binds for values), `GROUP BY` and `ORDER BY`; it is validated at compile time against forbidden SQL tokens (`;`, comments, `$`) but its semantic correctness is the server's responsibility — `validate_schema` on PostgreSQL can check it at startup. Prefer portable SQL if the entity must render on more than one backend (`||` works on PostgreSQL and SQLite; MySQL needs `CONCAT`).

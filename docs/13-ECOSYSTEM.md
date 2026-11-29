@@ -31,3 +31,7 @@ axum 示例 `/users/query-description` 实际返回生成描述和 schema，测�
 外部事务使用 `context.apply_to(&mut transaction)` 后调用现有 `search_on/search_map_on`。库不提交/回滚调用方事务，调用方必须在成功/失败/取消后完成清理；local 设置持续到该事务结束。若一个外部事务用于多个权限上下文，应分别使用独立事务。多 pool 使用可信路由选出的 `searcher` 调用这些 API，每个 pool 独立持有连接与预算。
 
 数据库表、RLS POLICY、角色及 grants 由应用迁移管理。库不创建权限策略、提升角色或自动安装扩展。
+
+## 生成式 TypeScript 客户端
+
+`clients/generate-client.mjs` 把 describe 文档（version=1）转换为类型化 TypeScript 客户端：逐字段值类型与运算符类型、metadata 校验的 builder 子类、schema/policy fingerprint 启动漂移检查。生成物需要与 `sift-query.ts` 运行时同目录。CLI 与库函数输出一致；拒绝畸形文档而不是生成不安全代码。生成与漂移工作流见 `clients/README.md`。

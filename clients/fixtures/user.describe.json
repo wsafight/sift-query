@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "schemaFingerprint": "000000000000002a",
+  "policyFingerprint": "abcdef0123456789",
+  "fields": [
+    {
+      "name": "id",
+      "valueType": "I64",
+      "filterable": true,
+      "sortable": true,
+      "cursorNonNull": true,
+      "selectable": true,
+      "operators": [
+        {"name": "eq", "arity": 1, "inputType": "I64"},
+        {"name": "il", "arity": -1, "inputType": "I64"}
+      ]
+    },
+    {
+      "name": "name",
+      "valueType": "Text",
+      "filterable": true,
+      "sortable": false,
+      "cursorNonNull": false,
+      "selectable": true,
+      "operators": [
+        {"name": "eq", "arity": 1, "inputType": "Text"},
+        {"name": "sw", "arity": 1, "inputType": "Text"}
+      ]
+    },
+    {
+      "name": "status",
+      "valueType": "I32",
+      "filterable": true,
+      "sortable": false,
+      "cursorNonNull": false,
+      "selectable": true,
+      "operators": [
+        {"name": "eq", "arity": 1, "inputType": "I32"}
+      ]
+    },
+    {
+      "name": "internal",
+      "valueType": "Text",
+      "filterable": false,
+      "sortable": false,
+      "cursorNonNull": false,
+      "selectable": false,
+      "operators": []
+    }
+  ],
+  "paging": {"maxPageSize": 100, "maxOffset": 20000, "cursor": true},
+  "parameters": {
+    "page": "page",
+    "size": "size",
+    "offset": "offset",
+    "cursor": "cursor",
+    "orderBy": "orderBy",
+    "onlySelect": "onlySelect",
+    "selectExclude": "selectExclude",
+    "groupExpression": "gexpr"
+  },
+  "encoding": {
+    "values": "strings; repeat keys or contiguous field-0,field-1 indices",
+    "groups": "group.field; gexpr uses group names, & for AND and | for OR",
+    "projection": "comma separated public names; onlySelect and selectExclude are mutually exclusive"
+  }
+}

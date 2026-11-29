@@ -35,3 +35,42 @@ name=A&name-op=sw&onlySelect=id,name&size=10
 ## 显式扩展实体能力
 
 入门实体没有允许 `Contain`、范围运算符或按 name 排序。应先在服务端声明能力，再接受相应请求。逻辑分组、聚合、HAVING、DISTINCT 和签名游标的要求见[查询语义](../../03-QUERY-SEMANTICS.md)。
+
+## 跨表关联查询
+
+实体的 `from` 子句是服务端声明的 SQL，因此可以包含 JOIN。字段通过限定名引用关联表列：
+
+```rust
+#[derive(Debug, sqlx::FromRow, SearchEntity)]
+#[search_entity(
+    from = "users u JOIN orders o ON o.user_id = u.id",
+    default_order = "id:asc",
+    stable_order = "id:asc"
+)]
+struct UserOrder {
+    #[search_field(column = "u.id", sortable, operators = [Eq, InList])]
+    id: i64,
+    #[search_field(column = "u.city", operators = [Eq, InList])]
+    city: String,
+    #[search_field(column = "o.total", operators = [Eq, Ge, Le])]
+    order_total: i64,
+}
+```
+
+客户端对关联后的读模型筛选、排序、分页，方式与单表实体完全一致。JOIN 结构、表名、列名始终由服务端拥有，请求无法影响。
+
+**一对多扇出（fan-out）。** 当 JOIN 放大行数（一个用户、多个订单）时，行、`COUNT` 和分页都作用于*连接后的行集*——上例中两个用户会报告三行。如果需要按用户分页，应直接查询用户实体并对订单使用服务端声明的 `EXISTS`/`NOT EXISTS` 谓词，或改用分组实体建模。除非确认去重投影语义符合需求，否则不要用 `DISTINCT` 掩盖扇出。
+
+## 声明计算列
+
+`column` 是服务端声明的 SQL 表达式，因此拼接、大小写转换、算术等派生值可以像普通列一样被筛选、选择和排序：
+
+```rust
+#[search_field(
+    column = "u.first || ' ' || u.last",
+    operators = [Eq, StartWith, Contain]
+)]
+full_name: String,
+```
+
+表达式原样嵌入 `SELECT`、`WHERE`（值仍走绑定参数）、`GROUP BY` 和 `ORDER BY`；编译期会校验禁用 SQL 令牌（`;`、注释、`$`），但语义正确性由服务端负责——PostgreSQL 可用 `validate_schema` 在启动时检查。如果实体需要在多个后端渲染，优先使用可移植 SQL（`||` 适用于 PostgreSQL 和 SQLite；MySQL 需要 `CONCAT`）。

@@ -9,6 +9,7 @@ members = [
     "crates/sift-query-sqlite",
     "crates/sift-query",
     "examples/axum-postgres",
+    "examples/axum-sqlite",
     "examples/actix-postgres",
     "examples/poem-postgres",
 ]

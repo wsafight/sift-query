@@ -2508,6 +2508,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sift-query-example-axum-sqlite"
+version = "0.2.0"
+dependencies = [
+ "axum",
+ "serde",
+ "serde_json",
+ "sift-query",
+ "sqlx",
+ "tokio",
+]
+
+[[package]]
 name = "sift-query-example-poem-postgres"
 version = "0.2.0"
 dependencies = [

@@ -13,9 +13,10 @@ pub use sift_query_derive::{SearchEntity, SearchProjection, search_entities};
     feature = "poem"
 ))]
 pub use sift_query_sqlx_common::{
-    BackendCapability, BackendCapabilitySet, BackendKind, CsvColumn, CsvExportPolicy, CursorPage,
-    DictionaryLabelLoader, EnrichContext, ExportLimiter, ExtensionError, ExtensionFuture, Label,
-    LabelEnricher, LabelFailurePolicy, LabelLoader, LabelTarget, MissingLabelPolicy, Page,
+    BackendCapability, BackendCapabilitySet, BackendKind, CsvColumn, CsvExportDescriptor,
+    CsvExportPolicy, CursorPage, DictionaryLabelLoader, EnrichContext, ExportLimiter,
+    ExtensionError, ExtensionFuture, Label, LabelEnricher, LabelFailurePolicy, LabelLoader,
+    LabelTarget, MissingLabelPolicy, NdjsonExportDescriptor, NdjsonExportPolicy, Page,
     PageEnricher, QueryObservation, QueryObserver, RowMap, ScanPolicy, SummaryValue, TimeoutStage,
     TypedPageEnricher, backend_capabilities,
 };
@@ -31,7 +32,8 @@ pub use sift_query_sqlx_common::{
     not(feature = "postgres")
 ))]
 pub use sift_query_sqlx_common::web::{
-    self, PublicError, QueryParams, SearchParamConfig, SearchParams, WebError, public_error,
+    self, ParamDiagnostic, PublicError, QueryParams, SearchParamConfig, SearchParams, WebError,
+    param_diagnostic, public_error, public_error_diagnostic,
 };
 
 #[cfg(feature = "postgres")]

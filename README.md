@@ -53,7 +53,7 @@ let page = search.search(&query, &ServerScope::unrestricted()).await?;
 ## Documentation
 
 - **Documentation site (EN / 中文)**: See [site/README.md](site/README.md) for local preview and GitHub Pages deployment.
-- **Getting started**: [Overview](docs/guides/en/overview.md) · [Installation](docs/guides/en/installation.md) · [Quick start](docs/guides/en/quick-start.md) · [Choose a backend](docs/guides/en/backend-selection.md)
+- **Getting started**: [Overview](docs/guides/en/overview.md) · [When to choose SiftQuery](docs/guides/en/when-to-choose.md) · [Installation](docs/guides/en/installation.md) · [Quick start](docs/guides/en/quick-start.md) · [Choose a backend](docs/guides/en/backend-selection.md)
 - **Reference**: [API docs on docs.rs](https://docs.rs/sift-query) · [Rust API Guide](docs/guides/en/api.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
 - **中文文档**: [README.zh-CN.md](README.zh-CN.md) · [文档索引](docs/README.md)
 

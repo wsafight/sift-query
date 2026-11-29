@@ -23,6 +23,7 @@ SiftQuery does not create tables, choose indexes or generate an application UI.
 1. [Install the crate and choose features](installation.md).
 2. [Run a complete SQLite example](quick-start.md).
 3. [Try filtering and paging examples](query-cookbook.md).
-4. Read the [Rust API guide](api.md) and [parameter protocol](protocol.md).
+4. [Decide whether SiftQuery fits](when-to-choose.md) before adopting.
+5. Read the [Rust API guide](api.md) and [parameter protocol](protocol.md).
 
 The English reference pages are concise guides to the existing contracts. Switch to Chinese for the full specifications and implementation records.

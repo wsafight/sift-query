@@ -1,0 +1,38 @@
+version: 2
+updates:
+  # Cargo workspace crates. Weekly cadence keeps review batches small; the
+  # workspace compiles with -D warnings, so incompatible upgrades surface in
+  # CI on the pull request rather than in a release.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      sqlx:
+        patterns:
+          - "sqlx*"
+      web-frameworks:
+        patterns:
+          - "axum"
+          - "actix-web"
+          - "poem"
+      observability:
+        patterns:
+          - "tracing*"
+          - "metrics"
+  # The fuzz crate pins its own lockfile and cargo-fuzz toolchain; track it
+  # separately at a lower cadence.
+  - package-ecosystem: cargo
+    directory: /fuzz
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+  # TypeScript client generation is dependency-free by design; only Node
+  # runtime drift in CI needs tracking, which the actions updates cover.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3

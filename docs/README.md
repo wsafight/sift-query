@@ -16,7 +16,9 @@
 
 - [安装](guides/zh/installation.md)：选择数据库和 feature。
 - [快速开始](guides/zh/quick-start.md)：完整可运行的 SQLite 示例。
-- [查询示例](guides/zh/query-cookbook.md)：筛选、排序、投影与分页。
+- [查询示例](guides/zh/query-cookbook.md)：筛选、排序、投影、跨表关联与计算列。
+- [何时选择 SiftQuery](guides/zh/when-to-choose.md)：与 SQLx 手写、ORM、Bean Searcher、PostgREST、GraphQL 的诚实取舍。
+- [When to choose SiftQuery](guides/en/when-to-choose.md)：English comparison guide.
 - [选择数据库后端](guides/zh/backend-selection.md)：共有能力和 PostgreSQL 专属能力。
 - [English overview](guides/en/overview.md)：英文入门与精简参考指南。
 

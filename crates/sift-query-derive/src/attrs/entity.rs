@@ -143,3 +143,267 @@ pub(crate) fn parse_entity_config(attrs: &[Attribute], ident: &Ident) -> syn::Re
     }
     Ok(config)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::parse_entity_config;
+    use quote::quote;
+    use syn::DeriveInput;
+
+    fn config_for(tokens: proc_macro2::TokenStream) -> syn::Result<super::EntityConfig> {
+        let input: DeriveInput = syn::parse2(tokens).expect("valid struct input");
+        parse_entity_config(&input.attrs, &input.ident)
+    }
+
+    fn bare_struct(name: &str) -> proc_macro2::TokenStream {
+        let ident = syn::Ident::new(name, proc_macro2::Span::call_site());
+        quote!(struct #ident {})
+    }
+
+    #[test]
+    fn defaults_derive_table_from_struct_name() {
+        let config = config_for(bare_struct("UserAccount")).unwrap();
+        assert_eq!(config.from, "user_account");
+        assert_eq!(config.joins, Vec::<String>::new());
+        assert!(config.base_where.is_none());
+        assert!(config.fixed_having.is_none());
+        assert!(!config.distinct);
+        assert_eq!(config.default_order, None);
+        assert_eq!(config.stable_order, None);
+        assert_eq!(config.max_page_size, 100);
+        assert_eq!(config.max_offset, 20_000);
+        assert_eq!(config.timeout_ms, 5_000);
+        assert_eq!(config.column_prefix, "");
+        assert_eq!(config.column_case, "snake");
+    }
+
+    #[test]
+    fn explicit_from_overrides_derived_table_name() {
+        let config = config_for(quote!(
+            #[search_entity(from = "custom_table")]
+            struct UserAccount {}
+        ))
+        .unwrap();
+        assert_eq!(config.from, "custom_table");
+    }
+
+    #[test]
+    fn table_prefix_applies_to_derived_name() {
+        let config = config_for(quote!(
+            #[search_entity(table_prefix = "app_")]
+            struct User {}
+        ))
+        .unwrap();
+        assert_eq!(config.from, "app_user");
+    }
+
+    #[test]
+    fn strip_suffix_removes_suffix_before_deriving() {
+        let config = config_for(quote!(
+            #[search_entity(strip_suffix = "Row")]
+            struct UserRow {}
+        ))
+        .unwrap();
+        assert_eq!(config.from, "user");
+    }
+
+    #[test]
+    fn strip_suffix_is_ignored_when_absent_in_name() {
+        let config = config_for(quote!(
+            #[search_entity(strip_suffix = "Entity")]
+            struct User {}
+        ))
+        .unwrap();
+        assert_eq!(config.from, "user");
+    }
+
+    #[test]
+    fn table_prefix_and_strip_suffix_combine() {
+        let config = config_for(quote!(
+            #[search_entity(table_prefix = "t_", strip_suffix = "Row")]
+            struct UserRow {}
+        ))
+        .unwrap();
+        assert_eq!(config.from, "t_user");
+    }
+
+    #[test]
+    fn explicit_from_ignores_prefix_and_suffix() {
+        let config = config_for(quote!(
+            #[search_entity(from = "exact", table_prefix = "t_", strip_suffix = "Row")]
+            struct UserRow {}
+        ))
+        .unwrap();
+        assert_eq!(config.from, "exact");
+    }
+
+    #[test]
+    fn accepts_all_supported_join_variants() {
+        let config = config_for(quote!(
+            #[search_entity(joins = [
+                "JOIN a ON a.id = t.id",
+                "INNER JOIN b ON b.id = t.id",
+                "LEFT JOIN c ON c.id = t.id",
+                "LEFT OUTER JOIN d ON d.id = t.id",
+                "RIGHT JOIN e ON e.id = t.id",
+                "RIGHT OUTER JOIN f ON f.id = t.id",
+                "FULL JOIN g ON g.id = t.id",
+                "FULL OUTER JOIN h ON h.id = t.id",
+                "CROSS JOIN i",
+            ])]
+            struct User {}
+        ))
+        .unwrap();
+        assert_eq!(config.joins.len(), 9);
+        assert!(config.from.starts_with("user "));
+        assert!(config.from.contains("CROSS JOIN i"));
+    }
+
+    #[test]
+    fn join_matching_is_case_insensitive() {
+        let config = config_for(quote!(
+            #[search_entity(joins = ["left join a ON a.id = t.id"])]
+            struct User {}
+        ))
+        .unwrap();
+        assert_eq!(config.joins.len(), 1);
+    }
+
+    #[test]
+    fn join_matching_ignores_leading_whitespace() {
+        let config = config_for(quote!(
+            #[search_entity(joins = ["   JOIN a ON a.id = t.id"])]
+            struct User {}
+        ))
+        .unwrap();
+        assert_eq!(config.joins.len(), 1);
+    }
+
+    #[test]
+    fn rejects_non_join_fragments() {
+        assert!(config_for(quote!(
+            #[search_entity(joins = ["WHERE x = 1"])]
+            struct User {}
+        ))
+        .is_err());
+        assert!(config_for(quote!(
+            #[search_entity(joins = [""])]
+            struct User {}
+        ))
+        .is_err());
+        // Prefix alone is not enough: "JOINED" does not start with "JOIN ".
+        assert!(config_for(quote!(
+            #[search_entity(joins = ["JOINED a ON a.id = t.id"])]
+            struct User {}
+        ))
+        .is_err());
+    }
+
+    #[test]
+    fn bare_distinct_flag_means_true() {
+        let config = config_for(quote!(
+            #[search_entity(distinct)]
+            struct User {}
+        ))
+        .unwrap();
+        assert!(config.distinct);
+    }
+
+    #[test]
+    fn distinct_accepts_explicit_bool() {
+        let config = config_for(quote!(
+            #[search_entity(distinct = false)]
+            struct User {}
+        ))
+        .unwrap();
+        assert!(!config.distinct);
+    }
+
+    #[test]
+    fn numeric_limits_parse() {
+        let config = config_for(quote!(
+            #[search_entity(max_page_size = 500, max_offset = 100_000, timeout_ms = 2500)]
+            struct User {}
+        ))
+        .unwrap();
+        assert_eq!(config.max_page_size, 500);
+        assert_eq!(config.max_offset, 100_000);
+        assert_eq!(config.timeout_ms, 2500);
+    }
+
+    #[test]
+    fn string_options_parse() {
+        let config = config_for(quote!(
+            #[search_entity(
+                base_where = "u.active = 1",
+                fixed_having = "COUNT(*) > 0",
+                default_order = "id:asc",
+                stable_order = "id:asc",
+                column_prefix = "u.",
+                column_case = "upper_snake"
+            )]
+            struct User {}
+        ))
+        .unwrap();
+        assert_eq!(config.base_where.as_deref(), Some("u.active = 1"));
+        assert_eq!(config.fixed_having.as_deref(), Some("COUNT(*) > 0"));
+        assert_eq!(config.default_order.as_deref(), Some("id:asc"));
+        assert_eq!(config.stable_order.as_deref(), Some("id:asc"));
+        assert_eq!(config.column_prefix, "u.");
+        assert_eq!(config.column_case, "upper_snake");
+    }
+
+    #[test]
+    fn accepts_all_column_case_values() {
+        for case in ["snake", "upper_snake", "verbatim"] {
+            let tokens = quote!(
+                #[search_entity(column_case = #case)]
+                struct User {}
+            );
+            assert!(config_for(tokens).is_ok(), "column_case {case} rejected");
+        }
+    }
+
+    #[test]
+    fn rejects_unknown_column_case() {
+        assert!(config_for(quote!(
+            #[search_entity(column_case = "camel")]
+            struct User {}
+        ))
+        .is_err());
+    }
+
+    #[test]
+    fn group_by_is_removed_with_migration_hint() {
+        let error = config_for(quote!(
+            #[search_entity(group_by = "x")]
+            struct User {}
+        ))
+        .map(|_| ())
+        .unwrap_err();
+        assert!(error.to_string().contains("removed in v0.4"));
+    }
+
+    #[test]
+    fn non_search_entity_attributes_are_ignored() {
+        let config = config_for(quote!(
+            #[derive(Clone)]
+            #[serde(rename_all = "camelCase")]
+            struct User {}
+        ))
+        .unwrap();
+        assert_eq!(config.from, "user");
+    }
+
+    #[test]
+    fn multiple_search_entity_attributes_accumulate() {
+        let config = config_for(quote!(
+            #[search_entity(table_prefix = "app_")]
+            #[search_entity(max_page_size = 50)]
+            struct User {}
+        ))
+        .unwrap();
+        assert_eq!(config.from, "app_user");
+        assert_eq!(config.max_page_size, 50);
+    }
+}

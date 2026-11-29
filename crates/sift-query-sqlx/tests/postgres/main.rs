@@ -1,3 +1,5 @@
+#![cfg(all(feature = "decimal", feature = "chrono"))]
+
 extern crate sift_query_core as sift_query;
 mod binds_types;
 mod core_search;

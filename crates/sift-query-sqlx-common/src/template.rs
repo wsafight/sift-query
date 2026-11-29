@@ -393,15 +393,13 @@ fn node_steps(
             | Operator::NotEmpty
             | Operator::AlwaysTrue
             | Operator::AlwaysFalse => {}
-            Operator::StartWith | Operator::EndWith | Operator::Contain | Operator::NotLike => {
+            Operator::StartWith | Operator::EndWith | Operator::Contain => {
                 output.push(BindStep::Like(source, id, 0, condition.operator));
             }
-            Operator::InList | Operator::NotIn => output.push(BindStep::Array(source, id)),
-            Operator::OrLike => {
-                for index in 0..condition.values.len() {
-                    output.push(BindStep::Like(source, id, index, condition.operator));
-                }
+            Operator::NotLike => {
+                output.push(BindStep::Value(source, id, 0));
             }
+            Operator::InList | Operator::NotIn => output.push(BindStep::Array(source, id)),
             _ => {
                 for index in 0..condition.values.len() {
                     output.push(BindStep::Value(source, id, index));

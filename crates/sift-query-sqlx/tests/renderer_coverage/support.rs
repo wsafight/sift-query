@@ -2,8 +2,10 @@
 //! execution tests do not reach: DISTINCT summaries, SUM over DISTINCT, custom
 //! aggregates, ignore-case text matching, and multi-key cursors.
 
+#[cfg(feature = "decimal")]
+pub(super) use sift_query_core::CustomAggregate;
 pub(super) use sift_query_core::{
-    AggregateFn, CustomAggregate, CustomOperator, EntityLimits, EntityMeta, FieldId, FieldKind,
+    AggregateFn, CustomOperator, EntityLimits, EntityMeta, FieldId, FieldKind,
     FieldMeta, FieldRef, FilterExpr, Operator, OperatorSet, OrderMeta, ParamParser, QueryBuilder,
     QueryPlan, QueryPolicy, QueryTarget, RawParams, RowPhaseKind, ScalarKind, ScalarValue,
     SearchEntity, SearchOptions, ServerScope, SortOrder, ValueType,

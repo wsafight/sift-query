@@ -193,6 +193,6 @@ pub(crate) fn like_pattern(value: &str, operator: Operator) -> String {
         Operator::StartWith => format!("{}%", escape_like(value)),
         Operator::EndWith => format!("%{}", escape_like(value)),
         Operator::Contain => format!("%{}%", escape_like(value)),
-        _ => escape_like(value),
+        _ => value.to_owned(),
     }
 }

@@ -350,7 +350,7 @@ fn append_field(line: &mut String, raw: &str) {
     ) || matches!(raw.as_bytes().first(), Some(b'\t' | b'\r' | b'\n'));
     let quoted = raw
         .bytes()
-        .any(|byte| matches!(byte, b',' | b'"' | b'\n' | b'\r'));
+        .any(|byte| matches!(byte, b',' | b'"' | b'\n' | b'\r' | b'\t'));
     if quoted {
         line.push('"');
         if protect_formula {

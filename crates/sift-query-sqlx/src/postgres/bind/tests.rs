@@ -2,6 +2,7 @@ use super::*;
 use sift_query_core::ScalarValue;
 
 fn scalars() -> Vec<PgBindValue> {
+    #[allow(unused_mut)]
     let mut binds = vec![
         PgBindValue::Scalar(ScalarValue::Bool(true)),
         PgBindValue::Scalar(ScalarValue::I32(1)),
@@ -52,6 +53,7 @@ fn every_supported_scalar_type_binds() {
 
 #[test]
 fn every_supported_array_type_binds() {
+    #[allow(unused_mut)]
     let mut arrays = vec![
         one(ScalarValue::Bool(true), ValueType::Bool),
         one(ScalarValue::I32(1), ValueType::I32),

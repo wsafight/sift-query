@@ -32,6 +32,7 @@ fn grouped_counts_use_a_subquery_with_the_fixed_having_clause() {
     );
 }
 
+#[cfg(feature = "decimal")]
 #[test]
 fn grouped_clusters_with_summaries_project_each_requested_field() {
     let age = FieldRef::<Score, i64, ScalarKind>::new(FieldId(1));
@@ -80,6 +81,7 @@ fn unsupported_summary_types_are_rejected_before_rendering() {
     );
 }
 
+#[cfg(feature = "decimal")]
 #[test]
 fn every_summary_function_renders_its_own_aggregate() {
     let custom =

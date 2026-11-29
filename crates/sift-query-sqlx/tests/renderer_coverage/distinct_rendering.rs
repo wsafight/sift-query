@@ -13,6 +13,7 @@ fn distinct_lists_render_the_distinct_keyword() {
     assert!(rendered.sql.starts_with("SELECT DISTINCT u.id AS \"id\""));
 }
 
+#[cfg(feature = "decimal")]
 #[test]
 fn distinct_clusters_project_the_summarized_field_inside_the_subquery() {
     let id = FieldRef::<DistinctUser, i64, ScalarKind>::new(FieldId(0));

@@ -71,6 +71,7 @@ fn topology_case_projection_order_and_operator_arity_do_not_alias() {
     }
 }
 
+#[cfg(feature = "decimal")]
 fn check_all<E: SearchEntity>(
     plan: &QueryPlan<E>,
     options: Option<&SearchOptions<E>>,
@@ -94,6 +95,7 @@ fn check_all<E: SearchEntity>(
     assert_eq!(cache.stats().hits, 3);
 }
 
+#[cfg(feature = "decimal")]
 #[test]
 fn grouped_distinct_summaries_and_both_server_scopes_keep_their_semantics() {
     let query = ParamParser::new(&QueryPolicy::default())

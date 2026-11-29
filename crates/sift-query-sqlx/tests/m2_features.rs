@@ -149,17 +149,17 @@ fn window_count_and_all_m2_aggregates_render_explicitly() {
     let custom =
         CustomAggregate::new("spread", "max({field}) - min({field})", ValueType::I32).unwrap();
     let age = sift_query_core::FieldRef::<User, i32, ScalarKind>::new(FieldId(1));
-    let options = SearchOptions::<User>::builder()
-        .sum(age)
-        .avg(age)
-        .min(age)
-        .max(age)
-        .custom(age, custom)
-        .build()
-        .unwrap();
+    #[allow(unused_mut)]
+    let mut builder = SearchOptions::<User>::builder().sum(age);
+    #[cfg(feature = "decimal")]
+    {
+        builder = builder.avg(age);
+    }
+    let options = builder.min(age).max(age).custom(age, custom).build().unwrap();
     let rendered = PgRenderer.render_cluster(&plan, Some(&options)).unwrap();
     for fragment in [
         "sum(u.age)",
+        #[cfg(feature = "decimal")]
         "avg(u.age)",
         "min(u.age)",
         "max(u.age)",

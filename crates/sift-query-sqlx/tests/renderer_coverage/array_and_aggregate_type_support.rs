@@ -27,6 +27,7 @@ fn array_support_matches_the_enabled_scalar_types() {
 #[test]
 fn every_aggregate_function_is_supported_for_its_natural_types() {
     let cases: Vec<(AggregateFn, ValueType, FieldId)> = {
+        #[allow(unused_mut)]
         let mut cases = vec![
             (AggregateFn::Sum, ValueType::I32, FieldId(2)),
             (AggregateFn::Sum, ValueType::F32, FieldId(3)),

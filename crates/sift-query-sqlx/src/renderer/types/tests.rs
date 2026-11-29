@@ -2,6 +2,7 @@ use super::*;
 use sift_query_core::AggregateFn;
 
 fn every_value_type() -> Vec<ValueType> {
+    #[allow(unused_mut)]
     let mut types = vec![
         ValueType::Bool,
         ValueType::I32,
@@ -30,7 +31,12 @@ fn every_value_type() -> Vec<ValueType> {
 #[test]
 fn array_support_covers_every_enabled_scalar_type() {
     for value_type in every_value_type() {
-        let expected = !matches!(value_type, ValueType::Bytes | ValueType::Json);
+        let expected = match value_type {
+            ValueType::Bytes => false,
+            #[cfg(feature = "json")]
+            ValueType::Json => false,
+            _ => true,
+        };
         assert_eq!(
             supports_array(value_type),
             expected,

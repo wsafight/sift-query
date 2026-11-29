@@ -257,7 +257,7 @@ async fn search_with_summaries_is_reachable_from_the_sqlx_api() {
     let search = offline();
     let scope = ServerScope::<User>::unrestricted();
     let options = SearchOptions::<User>::builder()
-        .sum(sift_query::FieldRef::<User, i64, sift_query::ScalarKind>::new(FieldId(0)))
+        .max(sift_query::FieldRef::<User, i64, sift_query::ScalarKind>::new(FieldId(0)))
         .build()
         .unwrap();
     let error = search

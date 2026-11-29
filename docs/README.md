@@ -43,6 +43,7 @@
 13. [13-ECOSYSTEM.md](./13-ECOSYSTEM.md)：安全元数据/OpenAPI、RSQL 子集与事务内 RLS 上下文。
 14. [14-PERFORMANCE-BASELINE.md](./14-PERFORMANCE-BASELINE.md)：本地与目标环境性能基线的采集方式和边界。
 15. [15-PRODUCT-ENHANCEMENTS.md](./15-PRODUCT-ENHANCEMENTS.md)：能力矩阵、CSV、Label、可信路由、Codec 与受控 SQL 扩展。
+16. [16-API-STABILITY.md](./16-API-STABILITY.md)：1.0 门禁、SemVer 解释规则与稳定层级。
 
 发生冲突时，优先级为：
 

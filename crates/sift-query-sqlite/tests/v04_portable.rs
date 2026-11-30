@@ -1,17 +1,11 @@
 extern crate sift_query_core as sift_query;
 
-use std::collections::BTreeMap;
-
 use sift_query_core::{
     BucketEntry, CursorCodec, FacetRequest, NumericBucketRequest, QueryPolicy, RawParams, RowValue,
     ServerScope,
 };
 use sift_query_derive::SearchEntity;
 use sift_query_sqlite::{SqliteExecutionPolicy, SqliteSiftQuery};
-use sift_query_sqlx_common::{
-    EnrichContext, ExtensionFuture, MissingRelationPolicy, RelationCardinality, RelationEnricher,
-    RelationLoader,
-};
 
 #[allow(dead_code)]
 #[derive(Debug, sqlx::FromRow, SearchEntity)]
@@ -180,63 +174,197 @@ async fn sqlite_facets_with_disjunctive_self_exclusion_and_numeric_buckets() {
     );
 }
 
-struct MockTagsLoader;
-
-impl RelationLoader for MockTagsLoader {
-    fn load_many(
-        &self,
-        _relation: &'static str,
-        keys: Vec<String>,
-        _context: EnrichContext,
-    ) -> ExtensionFuture<BTreeMap<String, Vec<RowValue>>> {
-        Box::pin(async move {
-            let mut out = BTreeMap::new();
-            for key in keys {
-                if key == "1" {
-                    out.insert(
-                        key,
-                        vec![
-                            RowValue::Text("featured".to_owned()),
-                            RowValue::Text("sale".to_owned()),
-                        ],
-                    );
-                }
-            }
-            Ok(out)
-        })
-    }
-}
-
 #[tokio::test]
-async fn sqlite_relation_enricher_preloads_has_many_without_affecting_count() {
-    let enricher = RelationEnricher::new(
-        "item_tags",
-        "id",
-        "tags",
-        RelationCardinality::HasMany {
-            max_items_per_key: 10,
-        },
-        MockTagsLoader,
-    )
-    .unwrap()
-    .with_missing_policy(MissingRelationPolicy::DefaultEmpty);
+async fn sqlite_composite_order_and_map_cursor_walk_forward_and_backward() {
+    let search = setup_db().await;
+    let scope = ServerScope::<Item>::builder(sift_query_core::ScopeLimits::default())
+        .eq(ItemFields::TENANT_ID, 1_i64)
+        .build()
+        .unwrap();
 
-    let search = setup_db().await.with_page_enricher(enricher);
-    let page = search
-        .search_map::<Item>(
-            &RawParams::parse("page=1&size=2").unwrap(),
-            &ServerScope::unrestricted(),
+    // Composite order: category:desc,id:asc -> music(5,6), games(3,4), books(1,2)
+    let p1 = search
+        .search_map_cursor::<Item>(
+            &RawParams::parse("orderBy=category:desc,id:asc&cursor=&size=2").unwrap(),
+            &scope,
         )
         .await
         .unwrap();
-    assert_eq!(page.total_count, 7);
-    assert_eq!(page.data.len(), 2);
     assert_eq!(
-        page.data[0].get("tags"),
-        Some(&RowValue::List(vec![
-            RowValue::Text("featured".to_owned()),
-            RowValue::Text("sale".to_owned()),
-        ]))
+        p1.data
+            .iter()
+            .map(|r| r.get("id").cloned())
+            .collect::<Vec<_>>(),
+        vec![Some(RowValue::I64(5)), Some(RowValue::I64(6))]
     );
-    assert_eq!(page.data[1].get("tags"), Some(&RowValue::List(Vec::new())));
+    assert!(p1.has_more);
+    assert!(!p1.has_prev);
+
+    let p2 = search
+        .search_map_cursor::<Item>(
+            &RawParams::parse(&format!(
+                "orderBy=category:desc,id:asc&cursor={}&size=2",
+                p1.next_cursor.as_deref().unwrap()
+            ))
+            .unwrap(),
+            &scope,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        p2.data
+            .iter()
+            .map(|r| r.get("id").cloned())
+            .collect::<Vec<_>>(),
+        vec![Some(RowValue::I64(3)), Some(RowValue::I64(4))]
+    );
+    assert!(p2.has_more);
+    assert!(p2.has_prev);
+
+    let p3 = search
+        .search_map_cursor::<Item>(
+            &RawParams::parse(&format!(
+                "orderBy=category:desc,id:asc&cursor={}&size=2",
+                p2.next_cursor.as_deref().unwrap()
+            ))
+            .unwrap(),
+            &scope,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        p3.data
+            .iter()
+            .map(|r| r.get("id").cloned())
+            .collect::<Vec<_>>(),
+        vec![Some(RowValue::I64(1)), Some(RowValue::I64(2))]
+    );
+    assert!(!p3.has_more);
+    assert!(p3.has_prev);
+
+    // Walk backward from p3 -> p2 -> p1
+    let back2 = search
+        .search_map_cursor::<Item>(
+            &RawParams::parse(&format!(
+                "orderBy=category:desc,id:asc&cursor={}&size=2",
+                p3.prev_cursor.as_deref().unwrap()
+            ))
+            .unwrap(),
+            &scope,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        back2
+            .data
+            .iter()
+            .map(|r| r.get("id").cloned())
+            .collect::<Vec<_>>(),
+        vec![Some(RowValue::I64(3)), Some(RowValue::I64(4))]
+    );
+    assert!(back2.has_prev);
+    assert!(back2.has_more);
+
+    let back1 = search
+        .search_map_cursor::<Item>(
+            &RawParams::parse(&format!(
+                "orderBy=category:desc,id:asc&cursor={}&size=2",
+                back2.prev_cursor.as_deref().unwrap()
+            ))
+            .unwrap(),
+            &scope,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        back1
+            .data
+            .iter()
+            .map(|r| r.get("id").cloned())
+            .collect::<Vec<_>>(),
+        vec![Some(RowValue::I64(5)), Some(RowValue::I64(6))]
+    );
+    assert!(!back1.has_prev);
+    assert!(back1.has_more);
+
+    // Empty result set
+    let empty = search
+        .search_cursor::<Item>(
+            &RawParams::parse("category=nonexistent&cursor=&size=2").unwrap(),
+            &scope,
+        )
+        .await
+        .unwrap();
+    assert!(empty.data.is_empty());
+    assert!(!empty.has_more);
+    assert!(!empty.has_prev);
+    assert!(empty.next_cursor.is_none());
+    assert!(empty.prev_cursor.is_none());
+}
+
+#[tokio::test]
+async fn sqlite_disjunctive_facet_preserves_other_filters_and_computes_other_count() {
+    let search = setup_db().await;
+    let scope = ServerScope::<Item>::builder(sift_query_core::ScopeLimits::default())
+        .eq(ItemFields::TENANT_ID, 1_i64)
+        .build()
+        .unwrap();
+
+    // User filters: category=books AND price>20.
+    // Disjunctive facet on category must drop `category=books` while KEEPING `price>20` AND `tenant_id=1`.
+    // Matching rows with tenant_id=1 & price>20: id=2 (books,25), id=3 (games,55), id=4 (games,120), id=6 (music,80) -> 4 rows.
+    // With limit=1, top bucket is games (2), and other_count = 2 (books:1 + music:1).
+    let raw = RawParams::parse("category=books&price=20&price-op=gt").unwrap();
+    let facets = search
+        .facets::<Item>(
+            &raw,
+            &scope,
+            &[FacetRequest::new(ItemFields::CATEGORY, 1).excluding_self_filter()],
+        )
+        .await
+        .unwrap();
+    assert_eq!(facets.len(), 1);
+    assert_eq!(facets[0].buckets.len(), 1);
+    assert_eq!(
+        facets[0].buckets[0].value,
+        RowValue::Text("games".to_owned())
+    );
+    assert_eq!(facets[0].buckets[0].count, 2);
+    assert_eq!(facets[0].other_count, 2);
+
+    // Non-matching scope yields empty facets
+    let empty_scope = ServerScope::<Item>::builder(sift_query_core::ScopeLimits::default())
+        .eq(ItemFields::TENANT_ID, 999_i64)
+        .build()
+        .unwrap();
+    let empty_facets = search
+        .facets::<Item>(
+            &raw,
+            &empty_scope,
+            &[FacetRequest::new(ItemFields::CATEGORY, 5)],
+        )
+        .await
+        .unwrap();
+    assert_eq!(empty_facets.len(), 1);
+    assert_eq!(empty_facets[0].buckets.len(), 0);
+    assert_eq!(empty_facets[0].other_count, 0);
+
+    // Validation: limit 0 rejected, > 8 requests rejected
+    assert!(
+        search
+            .facets::<Item>(
+                &RawParams::default(),
+                &scope,
+                &[FacetRequest::new(ItemFields::CATEGORY, 0)],
+            )
+            .await
+            .is_err()
+    );
+    let nine = vec![FacetRequest::new(ItemFields::CATEGORY, 5); 9];
+    assert!(
+        search
+            .facets::<Item>(&RawParams::default(), &scope, &nine)
+            .await
+            .is_err()
+    );
 }

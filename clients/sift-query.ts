@@ -46,11 +46,15 @@ export class QueryBuilder<F extends string = string> {
   }
 
   whereIn(field: F, values: readonly QueryValue[]): this {
-    if (values.length === 0) throw new RangeError("whereIn requires at least one value");
+    return this.whereMany(field, values, "il");
+  }
+
+  whereMany(field: F, values: readonly QueryValue[], operator: string): this {
+    if (values.length === 0) throw new RangeError("whereMany requires at least one value");
     this.assertField(field, "filterable");
-    this.assertOperator(field, "il");
+    this.assertOperator(field, operator);
     for (const value of values) this.entries.push([field, value]);
-    this.entries.push([`${field}-op`, "il"]);
+    if (operator !== "eq") this.entries.push([`${field}-op`, operator]);
     return this;
   }
 

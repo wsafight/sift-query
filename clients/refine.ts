@@ -113,9 +113,7 @@ export function refineToSiftQuery<F extends string = string>(
       if (siftOp === "il") {
         builder.whereIn(field, values);
       } else {
-        for (const value of values) {
-          builder.where(field, value, siftOp);
-        }
+        builder.whereMany(field, values, siftOp);
       }
       continue;
     }

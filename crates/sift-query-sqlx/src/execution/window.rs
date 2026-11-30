@@ -361,4 +361,27 @@ mod planned_tests {
         ]);
         assert_eq!(extract_planned_rows(&json), Some(124));
     }
+
+    #[test]
+    fn handles_malformed_empty_negative_and_zero_plan_rows() {
+        assert_eq!(extract_planned_rows(&serde_json::json!([])), None);
+        assert_eq!(extract_planned_rows(&serde_json::json!({})), None);
+        assert_eq!(extract_planned_rows(&serde_json::json!([{}])), None);
+        assert_eq!(
+            extract_planned_rows(&serde_json::json!([{ "Plan": { "Node Type": "Seq Scan" } }])),
+            None
+        );
+        assert_eq!(
+            extract_planned_rows(&serde_json::json!([{
+                "Plan": { "Node Type": "Seq Scan", "Plan Rows": -5 }
+            }])),
+            Some(0)
+        );
+        assert_eq!(
+            extract_planned_rows(&serde_json::json!([{
+                "Plan": { "Node Type": "Seq Scan", "Plan Rows": 0 }
+            }])),
+            Some(0)
+        );
+    }
 }

@@ -64,9 +64,7 @@ export function tanstackToSiftQuery<F extends string = string>(
       const items = filter.value.filter(isQueryValue);
       if (items.length === 0) continue;
       if (configuredOp && configuredOp !== "il") {
-        for (const item of items) {
-          builder.where(field, item, configuredOp);
-        }
+        builder.whereMany(field, items, configuredOp);
       } else {
         builder.whereIn(field, items);
       }

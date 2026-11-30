@@ -34,14 +34,14 @@ metrics = { version = "0.24", optional = true, default-features = false }
 poem = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 sift-query-algorithm.workspace = true
-sift-query-core = { version = "0.3.0", path = "../sift-query-core" }
+sift-query-core = { version = "0.3.1", path = "../sift-query-core" }
 sqlx = { workspace = true, features = ["runtime-tokio"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync", "time"] }
 tracing.workspace = true
 
 [dev-dependencies]
-sift-query-derive = { version = "0.3.0", path = "../sift-query-derive" }
+sift-query-derive = { version = "0.3.1", path = "../sift-query-derive" }
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]

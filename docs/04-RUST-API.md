@@ -767,7 +767,7 @@ impl PgSumType for f64 {
 
 ## 15. M2 执行与扩展 API
 
-静态投影由 `#[derive(SearchProjection)]` 声明，通过 `search_as::<E, P>` 执行。游标由 `QueryPolicy::with_cursor_codec(CursorCodec)` 显式启用；`cursor=` 请求首屏，`Page.next_cursor` 返回下一页不透明 token。
+静态投影由 `#[derive(SearchProjection)]` 声明，通过 `search_as::<E, P>` 执行。游标由 `QueryPolicy::with_cursor_codec(CursorCodec)` 显式启用；`cursor=` 请求首屏，`Page.next_cursor` 返回下一页不透明 token。零停机密钥轮换可通过 `CursorCodec::with_keys(primary, fallbacks)` 或 `CursorCodec::with_fallback_key(key)` 配置最多 8 个仅验签的旧密钥。
 
 ```rust
 #[derive(sqlx::FromRow, sift_query::SearchProjection)]
@@ -798,10 +798,16 @@ pub enum CountStrategy {
     WindowWhenPossible,
 }
 
+pub enum StatementTimeoutMode {
+    PerQuery,
+    PoolDefault,
+}
+
 pub struct PgExecutionPolicy {
     pub timeout: Duration,
     pub strategy: ExecutionStrategy,
     pub count_strategy: CountStrategy,
+    pub statement_timeout_mode: StatementTimeoutMode,
     pub max_parallel_queries: usize,
     pub shape_cache_capacity: usize,
 }

@@ -23,7 +23,7 @@ test('homepage uses the query model and three-backend content', async ({page}) =
   await expect(page.locator('#compiler .param-map-row')).toHaveCount(4);
   await expect(page.locator('#runtime')).toContainText('Useful for the first list');
   await expect(page.locator('.app-preview')).toBeVisible();
-  await expect(page.locator('.version-pill')).toContainText('v0.3.0');
+  await expect(page.locator('.version-pill')).toContainText('v0.3.1');
 
   // Interactive hero pipeline demo tabs
   await page.locator('[data-hero-demo] [data-demo-tab="scope"]').click();

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.1 — 2026-11-30
+
+### Added
+
+- **Zero-downtime cursor key rotation**: `CursorCodec::with_keys` and `CursorCodec::with_fallback_key` accept up to 8 verification-only fallback keys while signing new cursors with the primary key.
+- **PostgreSQL `StatementTimeoutMode::PoolDefault`**: `PgExecutionPolicy::with_statement_timeout_mode` allows delegating `statement_timeout` to the connection pool's session default, eliminating 2 round-trips (`SET` / `RESET statement_timeout`) per query.
+- **MySQL / SQLite window count**: `MySqlExecutionPolicy::with_window_count(true)` and `SqliteExecutionPolicy::with_window_count(true)` use `COUNT(*) OVER()` to return rows and total count in a single round-trip on eligible queries (automatically falling back to `COUNT(*)` on empty pages), integrated with `TemplateCache`.
+- **Security CI**: added a scheduled and push-triggered `cargo-audit` workflow (`.github/workflows/security.yml`).
+
+### Performance
+
+- **SQL rendering, cache & parser**: switched PostgreSQL predicate rendering to single-buffer writes, eliminated redundant allocations on template-cache lookups, and added borrowed control-parameter handling with a fast path for flat (non-grouped) queries in `ParamParser` (`parse_plan_render_20_conditions`: -17.3%).
+
+### Changed
+
+- **Security dependency floor**: raised the workspace minimum `actix-web` version from `4.11.0` to `4.20.0` and updated vulnerable transitive dependencies.
+- **Documentation site**: served English at the root path `/` and Chinese under `/zh/`, with automatic redirects for legacy `/en/*` paths.
+
 ## 0.3.0 — 2026-11-30
 
 ### Breaking Changes

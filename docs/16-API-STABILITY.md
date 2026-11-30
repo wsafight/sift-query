@@ -44,7 +44,7 @@
 
 - 错误枚举（`ParamError`/`ConfigError`/`PlanError`/`SearchError`/`PgSearchError`/`RenderError`/两处 `PoolRouteError`/`ExtensionError`/`TimeoutStage`）一律 `#[non_exhaustive]`：新增失败分类不得在 minor 版本中破坏下游 match。
 - 值与类型枚举（`ScalarValue`/`RowValue`/`ValueType`/`Operator`）保持 `#[non_exhaustive]`：列类型与运算符是产品的增长轴，协议语法独立钉扎。
-- 增长型语义枚举（`TimeBucketUnit`/`BucketRequest`/`Dialect`/`BackendKind`/`ExecutionStrategy`/`SnapshotIsolation`/`CountStrategy`/`SchemaValidationTarget`）标注 `#[non_exhaustive]`：后端与策略是 1.0 后预期的 minor 增长面。
+- 增长型语义枚举（`TimeBucketUnit`/`BucketRequest`/`Dialect`/`BackendKind`/`ExecutionStrategy`/`SnapshotIsolation`/`CountStrategy`/`StatementTimeoutMode`/`SchemaValidationTarget`）标注 `#[non_exhaustive]`：后端与策略是 1.0 后预期的 minor 增长面。
 - 协议形状枚举（`FieldKind`/`AggregateFn`/`Projection`/`PagingMode`/`QueryTarget`/`PredicateNode`）**有意封闭**：它们是 wire 协议与求值阶段的分类学，新增变体必然改变语义合同，按破坏性变更处理；`AggregateFn` 已有 `Custom` 逃生舱。
 - 引擎内部的穷举 match 保持编译错误哨兵作用：为封闭枚举新增变体时，编译器强制审计每一处求值/渲染点。`#[non_exhaustive]` 枚举在消费侧必须 fail-closed（渲染器对未知 bucket 种类返回错误而非静默忽略；路由错误转换对未知变体映射为拒绝）。
 

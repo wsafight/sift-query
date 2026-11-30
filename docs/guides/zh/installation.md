@@ -1,6 +1,6 @@
 # 安装
 
-[SiftQuery 0.3.0](https://crates.io/crates/sift-query) 已发布到 crates.io。需要 **Rust 1.95.0 或更新版本**，SQLx 集成使用 **0.9**。
+[SiftQuery 0.3.1](https://crates.io/crates/sift-query) 已发布到 crates.io。需要 **Rust 1.95.0 或更新版本**，SQLx 集成使用 **0.9**。
 
 ## 安装 SQLite 配置
 
@@ -8,7 +8,7 @@
 
 ```toml
 [dependencies]
-sift-query = { version = "0.3.0", default-features = false, features = ["sqlite", "serde"] }
+sift-query = { version = "0.3.1", default-features = false, features = ["sqlite", "serde"] }
 sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio", "macros"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```

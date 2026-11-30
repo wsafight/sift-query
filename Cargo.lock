@@ -2471,7 +2471,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sift-query"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "sift-query-core",
  "sift-query-derive",
@@ -2484,11 +2484,11 @@ dependencies = [
 
 [[package]]
 name = "sift-query-algorithm"
-version = "0.3.0"
+version = "0.3.1"
 
 [[package]]
 name = "sift-query-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2508,7 +2508,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-derive"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2520,7 +2520,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-example-actix-postgres"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "actix-web",
  "serde",
@@ -2530,7 +2530,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-example-axum-postgres"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "axum",
  "serde",
@@ -2542,7 +2542,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-example-axum-sqlite"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "axum",
  "serde",
@@ -2554,7 +2554,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-example-poem-postgres"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "poem",
  "serde",
@@ -2565,7 +2565,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-mysql"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "async-stream",
  "chrono",
@@ -2585,7 +2585,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-sqlite"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "async-stream",
  "chrono",
@@ -2605,7 +2605,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-sqlx"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "actix-web",
  "async-stream",
@@ -2636,7 +2636,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-sqlx-common"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "actix-web",
  "async-stream",

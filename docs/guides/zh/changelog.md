@@ -1,5 +1,23 @@
 # 变更记录
 
+## 0.3.1 — 2026-11-30
+
+### 新增
+
+- **游标零停机密钥轮换**：`CursorCodec::with_keys` 与 `CursorCodec::with_fallback_key` 支持配置最多 8 个仅用于验签的历史回退密钥，新游标始终使用主密钥签名。
+- **PostgreSQL `StatementTimeoutMode::PoolDefault`**：新增 `PgExecutionPolicy::with_statement_timeout_mode`，支持将 `statement_timeout` 委托给连接池会话默认值，跳过每查询的 `SET` / `RESET statement_timeout`，每查询减少 2 次数据库 RTT。
+- **MySQL / SQLite 窗口计数**：`MySqlExecutionPolicy::with_window_count(true)` 与 `SqliteExecutionPolicy::with_window_count(true)` 在符合条件的分页查询上使用 `COUNT(*) OVER()` 单次往返返回列表与总数（越界空页自动回退 `COUNT(*)`），并接入 `TemplateCache`。
+- **安全 CI**：新增 `.github/workflows/security.yml`，在推送与定时任务中自动运行 `cargo-audit`。
+
+### 性能优化
+
+- **SQL 渲染、缓存与解析器**：PostgreSQL 谓词渲染改为单缓冲区直写，消除模板缓存查询的多余分配，并在 `ParamParser` 中借用控制参数且为无分组查询提供快路径（`parse_plan_render_20_conditions` 耗时下降 17.3%）。
+
+### 变更
+
+- **安全依赖下限**：将 workspace 中 `actix-web` 最低版本从 `4.11.0` 提升至 `4.20.0`，并升级存在已知漏洞的传递依赖。
+- **文档站路由**：英文文档直接部署在根路径 `/`，中文文档部署在 `/zh/`，旧 `/en/*` 链接自动重定向。
+
 ## 0.3.0 — 2026-11-30
 
 ### 破坏性变更

@@ -116,8 +116,30 @@ impl<'policy, E: SearchEntity> QueryBuilder<'policy, E> {
 
     #[must_use]
     pub fn cursor(mut self, cursor: Cursor, size: u32) -> Self {
+        self.set_cursor_paging(Some(cursor), size);
+        self
+    }
+
+    /// Configures cursor pagination starting from the first page (`cursor=`).
+    #[must_use]
+    pub fn cursor_first(mut self, size: u32) -> Self {
+        self.set_cursor_paging(None, size);
+        self
+    }
+
+    /// Configures backward cursor pagination before the given cursor position.
+    #[must_use]
+    pub fn cursor_before(mut self, cursor: Cursor, size: u32) -> Self {
+        self.set_cursor_paging(
+            Some(cursor.with_direction(crate::CursorDirection::Backward)),
+            size,
+        );
+        self
+    }
+
+    fn set_cursor_paging(&mut self, cursor: Option<Cursor>, size: u32) {
         if self.error.is_some() {
-            return self;
+            return;
         }
         let max_size = self
             .policy
@@ -128,7 +150,7 @@ impl<'policy, E: SearchEntity> QueryBuilder<'policy, E> {
             self.error = Some(ParamError::PagingOutOfRange("cursor".to_owned()));
         } else {
             self.paging = Paging {
-                mode: PagingMode::Cursor(Some(cursor)),
+                mode: PagingMode::Cursor(cursor),
                 size,
                 offset: 0,
                 explicit_page: false,
@@ -137,7 +159,6 @@ impl<'policy, E: SearchEntity> QueryBuilder<'policy, E> {
                 explicit_cursor: true,
             };
         }
-        self
     }
 
     pub fn build(mut self) -> Result<UserQuery<E>, ParamError> {

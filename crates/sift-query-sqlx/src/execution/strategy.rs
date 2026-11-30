@@ -37,6 +37,17 @@ pub enum CountStrategy {
     #[default]
     Separate,
     WindowWhenPossible,
+    /// Uses PostgreSQL `EXPLAIN (FORMAT JSON)` planner row estimates instead of
+    /// executing `COUNT(*)` (inspired by `PostgREST` `Prefer: count=planned`).
+    /// Falls back to exact `Separate` when summaries are requested or inside a
+    /// snapshot transaction.
+    Planned,
+    /// Runs `EXPLAIN (FORMAT JSON)` first; if the estimated row count is at or
+    /// below `threshold`, executes an exact `COUNT(*)`, otherwise returns the
+    /// planner estimate (inspired by `PostgREST` `Prefer: count=estimated`).
+    Estimated {
+        threshold: u64,
+    },
 }
 
 /// Controls whether PostgreSQL `statement_timeout` is set and reset on every

@@ -1,6 +1,25 @@
 {
-  "name": "sift-query-client-examples",
-  "private": true,
+  "name": "@sift-query/client",
+  "version": "0.4.0",
+  "description": "Zero-dependency TypeScript client, CLI generator, and table/admin adapters for SiftQuery",
+  "license": "Apache-2.0",
   "type": "module",
-  "scripts": { "test": "node --test sift-query.test.ts" }
+  "exports": {
+    ".": "./sift-query.ts",
+    "./tanstack-table": "./tanstack-table.ts",
+    "./refine": "./refine.ts"
+  },
+  "bin": {
+    "sift-query-gen": "./generate-client.mjs"
+  },
+  "files": [
+    "sift-query.ts",
+    "tanstack-table.ts",
+    "refine.ts",
+    "generate-client.mjs",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test sift-query.test.ts generate-client.test.mjs adapters.test.ts"
+  }
 }

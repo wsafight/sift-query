@@ -73,6 +73,61 @@ impl PredicateArena {
         self.nodes.get(usize::from(id.0))
     }
 
+    /// Computes a deterministic 64-bit fingerprint of this predicate tree,
+    /// including field IDs, operators, values, case sensitivity, and boolean
+    /// structure. Used to bind signed cursors to the originating filter.
+    #[must_use]
+    pub fn fingerprint(&self) -> u64 {
+        let mut hasher = sift_query_algorithm::StableHasher64::default();
+        hasher.write_delimited("sift-query.predicate.v1");
+        match self.root {
+            None => hasher.write([0]),
+            Some(root) => {
+                hasher.write([1]);
+                self.hash_node(root, &mut hasher);
+            }
+        }
+        hasher.finish()
+    }
+
+    fn hash_node(&self, id: NodeId, hasher: &mut sift_query_algorithm::StableHasher64) {
+        let Some(node) = self.node(id) else {
+            hasher.write([0]);
+            return;
+        };
+        match node {
+            PredicateNode::Condition(condition) => {
+                hasher.write([1]);
+                hasher.write(condition.field.0.to_be_bytes());
+                hasher.write_delimited(condition.operator.short_name());
+                hasher.write([u8::from(condition.ignore_case)]);
+                hasher.write([match condition.phase {
+                    PredicatePhase::Row => 0,
+                    PredicatePhase::Group => 1,
+                }]);
+                hasher.write((condition.values.len() as u64).to_be_bytes());
+                for value in &condition.values {
+                    hasher.write_delimited(format!("{:?}", value.value_type()));
+                    hasher.write_delimited(value.to_external_text());
+                }
+            }
+            PredicateNode::And(children) => {
+                hasher.write([2]);
+                hasher.write((children.len() as u64).to_be_bytes());
+                for child in children {
+                    self.hash_node(*child, hasher);
+                }
+            }
+            PredicateNode::Or(children) => {
+                hasher.write([3]);
+                hasher.write((children.len() as u64).to_be_bytes());
+                for child in children {
+                    self.hash_node(*child, hasher);
+                }
+            }
+        }
+    }
+
     fn push(&mut self, node: PredicateNode) -> NodeId {
         self.try_push(node).expect("predicate budget exceeds u16")
     }

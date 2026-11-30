@@ -6,10 +6,12 @@ use crate::{Page, RowMap};
 use thiserror::Error;
 
 mod label;
+mod relation;
 pub use label::{
     DictionaryLabelLoader, Label, LabelEnricher, LabelFailurePolicy, LabelLoader, LabelTarget,
     MissingLabelPolicy,
 };
+pub use relation::{MissingRelationPolicy, RelationCardinality, RelationEnricher, RelationLoader};
 
 pub type ExtensionFuture<T> = Pin<Box<dyn Future<Output = Result<T, ExtensionError>> + Send>>;
 
@@ -29,6 +31,10 @@ pub enum ExtensionError {
     LabelTimeout,
     #[error("label loader exceeded its id budget of {0}")]
     LabelIdLimit(usize),
+    #[error("relation loader exceeded its key budget of {0}")]
+    RelationKeyLimit(usize),
+    #[error("relation loader exceeded its per-key item budget of {0}")]
+    RelationItemLimit(usize),
 }
 
 impl ExtensionError {

@@ -7,13 +7,14 @@ pub(super) fn render_cursor<E: SearchEntity>(
     values: &[sift_query_core::CursorValue],
     state: &mut State,
 ) -> Result<String, RenderError> {
-    if values.len() != plan.order.len() {
+    let effective_order = plan.effective_order();
+    if values.len() != effective_order.len() {
         return Err(RenderError::InvalidCondition(
             "cursor value count does not match ordering".to_owned(),
         ));
     }
     let mut alternatives = Vec::new();
-    for (index, (order, value)) in plan.order.iter().copied().zip(values).enumerate() {
+    for (index, (order, value)) in effective_order.iter().copied().zip(values).enumerate() {
         let field = plan
             .meta
             .field(order.field)
@@ -28,7 +29,7 @@ pub(super) fn render_cursor<E: SearchEntity>(
             continue;
         }
         let mut terms = Vec::new();
-        for (previous, previous_value) in plan.order.iter().zip(values).take(index) {
+        for (previous, previous_value) in effective_order.iter().zip(values).take(index) {
             let previous_field = plan
                 .meta
                 .field(previous.field)

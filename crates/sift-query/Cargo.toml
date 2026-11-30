@@ -84,16 +84,18 @@ pg-trgm = ["postgres-search", "sift-query-sqlx/pg-trgm"]
 postgis = ["postgres-search", "sift-query-sqlx/postgis"]
 ltree = ["postgres-search", "sift-query-sqlx/ltree"]
 metadata = ["json", "sift-query-core/metadata"]
+utoipa = ["metadata", "sift-query-core/utoipa"]
 rsql = ["sift-query-core/rsql"]
+aip160 = ["sift-query-core/aip160"]
 rls = ["postgres", "sift-query-sqlx/rls"]
 
 [dependencies]
-sift-query-core = { version = "0.3.1", path = "../sift-query-core" }
-sift-query-derive = { version = "0.3.1", path = "../sift-query-derive" }
-sift-query-sqlx-common = { version = "0.3.1", path = "../sift-query-sqlx-common", optional = true }
-sift-query-sqlx = { version = "0.3.1", path = "../sift-query-sqlx", optional = true }
-sift-query-mysql = { version = "0.3.1", path = "../sift-query-mysql", optional = true }
-sift-query-sqlite = { version = "0.3.1", path = "../sift-query-sqlite", optional = true }
+sift-query-core = { version = "0.4.0", path = "../sift-query-core" }
+sift-query-derive = { version = "0.4.0", path = "../sift-query-derive" }
+sift-query-sqlx-common = { version = "0.4.0", path = "../sift-query-sqlx-common", optional = true }
+sift-query-sqlx = { version = "0.4.0", path = "../sift-query-sqlx", optional = true }
+sift-query-mysql = { version = "0.4.0", path = "../sift-query-mysql", optional = true }
+sift-query-sqlite = { version = "0.4.0", path = "../sift-query-sqlite", optional = true }
 
 [dev-dependencies]
 sqlx = { workspace = true, features = ["runtime-tokio", "postgres", "macros"] }

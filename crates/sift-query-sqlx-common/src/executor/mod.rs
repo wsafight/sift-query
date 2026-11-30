@@ -1,5 +1,6 @@
 //! Shared `SQLx` execution engine for portable backends (MySQL, SQLite).
 
+mod analytics;
 mod connection;
 mod scan;
 mod search;

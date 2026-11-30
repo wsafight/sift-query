@@ -149,6 +149,7 @@ pub(super) fn parse_paging<E: SearchEntity>(
     offset: Option<&str>,
     cursor: Option<&str>,
     order: &[OrderBy],
+    filter_fingerprint: u64,
 ) -> Result<Paging, ParamError> {
     if page.is_some() && offset.is_some()
         || cursor.is_some() && (page.is_some() || offset.is_some())
@@ -199,7 +200,7 @@ pub(super) fn parse_paging<E: SearchEntity>(
         let cursor = if cursor.is_empty() {
             None
         } else {
-            let cursor = codec.decode::<E>(cursor, order)?;
+            let cursor = codec.decode_with_filter::<E>(cursor, order, Some(filter_fingerprint))?;
             for (item, value) in order.iter().zip(cursor.values()) {
                 let field = E::META
                     .field(item.field)

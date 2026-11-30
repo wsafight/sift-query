@@ -44,9 +44,18 @@ impl PgSiftQuery {
                     fields.push(field.public_name);
                 }
                 if plan.force_empty {
-                    return Ok(fields
-                        .into_iter()
-                        .map(|field| BucketResult::new(field, Vec::new()))
+                    return Ok(requests
+                        .iter()
+                        .zip(fields)
+                        .map(|(request, field)| {
+                            let entries = match request {
+                                BucketRequest::Time(time_req) => {
+                                    time_req.apply_fill_missing(Vec::new())
+                                }
+                                _ => Vec::new(),
+                            };
+                            BucketResult::new(field, entries)
+                        })
                         .collect());
                 }
                 let partition = self.extensions.resolve_partition(&plan, "buckets")?;
@@ -87,6 +96,10 @@ impl PgSiftQuery {
                             row.try_get::<i64, _>("sq_count")?,
                         ));
                     }
+                    let buckets = match request {
+                        BucketRequest::Time(time_req) => time_req.apply_fill_missing(buckets),
+                        _ => buckets,
+                    };
                     output.push(BucketResult::new(field_name, buckets));
                 }
                 Ok(output)

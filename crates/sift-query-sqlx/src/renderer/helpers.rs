@@ -23,11 +23,12 @@ pub(super) fn render_order<E: SearchEntity>(
     state: &mut RenderState,
     sql: &mut String,
 ) -> Result<(), RenderError> {
-    if plan.order.is_empty() {
+    let effective_order = plan.effective_order();
+    if effective_order.is_empty() {
         return Ok(());
     }
     sql.push_str(" ORDER BY ");
-    for (index, order) in plan.order.iter().enumerate() {
+    for (index, order) in effective_order.iter().enumerate() {
         if index > 0 {
             sql.push_str(", ");
         }

@@ -31,6 +31,11 @@ impl PgSiftQuery {
                 )?)?;
                 let deadline = self.deadline::<E>();
                 let connection = self.acquire(deadline).await?;
+                let backward = plan.is_backward_cursor();
+                let had_cursor = matches!(
+                    plan.paging.mode,
+                    sift_query_core::PagingMode::Cursor(Some(_))
+                );
                 let (_, mut data) = fetch_typed::<E>(
                     connection,
                     rendered,
@@ -39,16 +44,37 @@ impl PgSiftQuery {
                     self.execution.statement_timeout_mode,
                 )
                 .await?;
-                let has_more = data.len() > size as usize;
-                if has_more {
+                let overflow = data.len() > size as usize;
+                if overflow {
                     data.truncate(size as usize);
                 }
+                if backward {
+                    data.reverse();
+                }
+                let (has_more, has_prev) = if backward {
+                    (!data.is_empty(), overflow)
+                } else {
+                    (overflow, had_cursor && !data.is_empty())
+                };
                 let next_cursor = if has_more {
-                    self.entity_cursor(&plan, data.last())?
+                    self.entity_cursor_with_direction(
+                        &plan,
+                        data.last(),
+                        sift_query_core::CursorDirection::Forward,
+                    )?
                 } else {
                     None
                 };
-                Ok(CursorPage::new(data, next_cursor, has_more))
+                let prev_cursor = if has_prev {
+                    self.entity_cursor_with_direction(
+                        &plan,
+                        data.first(),
+                        sift_query_core::CursorDirection::Backward,
+                    )?
+                } else {
+                    None
+                };
+                Ok(CursorPage::new(data, next_cursor, has_more).with_prev(prev_cursor, has_prev))
             },
             |page| page.data.len(),
         )
@@ -85,6 +111,11 @@ impl PgSiftQuery {
                 )?)?;
                 let deadline = self.deadline::<E>();
                 let connection = self.acquire(deadline).await?;
+                let backward = plan.is_backward_cursor();
+                let had_cursor = matches!(
+                    plan.paging.mode,
+                    sift_query_core::PagingMode::Cursor(Some(_))
+                );
                 let (_, mut data) = fetch_maps(
                     connection,
                     rendered,
@@ -93,15 +124,35 @@ impl PgSiftQuery {
                     self.execution.statement_timeout_mode,
                 )
                 .await?;
-                let has_more = data.len() > size as usize;
-                if has_more {
+                let overflow = data.len() > size as usize;
+                if overflow {
                     data.truncate(size as usize);
                 }
-                // Derive the token from the last database row before any
-                // formatting or result filter can remove it. Otherwise a
-                // post-filtered page could repeat the same underlying rows.
+                if backward {
+                    data.reverse();
+                }
+                let (has_more, has_prev) = if backward {
+                    (!data.is_empty(), overflow)
+                } else {
+                    (overflow, had_cursor && !data.is_empty())
+                };
+                // Derive tokens from database rows before any formatting or
+                // result filter can remove them.
                 let next_cursor = if has_more {
-                    self.map_cursor(&plan, data.last())?
+                    self.map_cursor_with_direction(
+                        &plan,
+                        data.last(),
+                        sift_query_core::CursorDirection::Forward,
+                    )?
+                } else {
+                    None
+                };
+                let prev_cursor = if has_prev {
+                    self.map_cursor_with_direction(
+                        &plan,
+                        data.first(),
+                        sift_query_core::CursorDirection::Backward,
+                    )?
                 } else {
                     None
                 };
@@ -116,7 +167,8 @@ impl PgSiftQuery {
                         Page::new(data, -1, Vec::new(), next_cursor.clone()),
                     )
                     .await?;
-                Ok(CursorPage::new(page.data, next_cursor, has_more))
+                Ok(CursorPage::new(page.data, next_cursor, has_more)
+                    .with_prev(prev_cursor, has_prev))
             },
             |page| page.data.len(),
         )
@@ -350,6 +402,55 @@ impl PgSiftQuery {
                 .execute_window_typed::<E, E, _>(window, fallback, deadline)
                 .await;
         }
+        if options.is_none()
+            && !matches!(self.execution.strategy, ExecutionStrategy::Snapshot(_))
+            && matches!(
+                self.execution.count_strategy,
+                CountStrategy::Planned | CountStrategy::Estimated { .. }
+            )
+        {
+            let list = (plan.paging.size > 0)
+                .then(|| {
+                    self.render::<E>(
+                        &plan,
+                        operation,
+                        "list",
+                        partition.as_deref(),
+                        RenderRequest::List,
+                    )
+                })
+                .transpose()?
+                .map(prepare)
+                .transpose()?;
+            let explain_cluster = prepare(self.render::<E>(
+                &plan,
+                operation,
+                "cluster_explain",
+                partition.as_deref(),
+                RenderRequest::Cluster(None),
+            )?)?;
+            let exact_fallback = match self.execution.count_strategy {
+                CountStrategy::Estimated { threshold } => Some((threshold, || {
+                    prepare(self.render::<E>(
+                        &plan,
+                        operation,
+                        "cluster_exact_fallback",
+                        partition.as_deref(),
+                        RenderRequest::Cluster(None),
+                    )?)
+                })),
+                _ => None,
+            };
+            let mut page = self
+                .execute_planned_typed::<E, E, _>(list, explain_cluster, exact_fallback, deadline)
+                .await?;
+            page.next_cursor = if page.data.len() == plan.paging.size as usize {
+                self.entity_cursor(&plan, page.data.last())?
+            } else {
+                None
+            };
+            return Ok(page);
+        }
         let list = (plan.paging.size > 0)
             .then(|| {
                 self.render::<E>(
@@ -483,6 +584,61 @@ impl PgSiftQuery {
                     let mut page = self
                         .execute_window_map(&plan, window, fallback, deadline)
                         .await?;
+                    self.format_map_rows::<E>(&mut page.data)?;
+                    self.extensions
+                        .filter_rows::<E>("search_map", &mut page.data)?;
+                    return Ok(self
+                        .extensions
+                        .enrich_page(E::META.entity_name, "search_map", page)
+                        .await?);
+                }
+                if options.is_none()
+                    && !matches!(self.execution.strategy, ExecutionStrategy::Snapshot(_))
+                    && matches!(
+                        self.execution.count_strategy,
+                        CountStrategy::Planned | CountStrategy::Estimated { .. }
+                    )
+                {
+                    let list = (plan.paging.size > 0)
+                        .then(|| {
+                            self.render::<E>(
+                                &plan,
+                                "search_map",
+                                "list",
+                                partition.as_deref(),
+                                RenderRequest::List,
+                            )
+                        })
+                        .transpose()?
+                        .map(prepare)
+                        .transpose()?;
+                    let explain_cluster = prepare(self.render::<E>(
+                        &plan,
+                        "search_map",
+                        "cluster_explain",
+                        partition.as_deref(),
+                        RenderRequest::Cluster(None),
+                    )?)?;
+                    let exact_fallback = match self.execution.count_strategy {
+                        CountStrategy::Estimated { threshold } => Some((threshold, || {
+                            prepare(self.render::<E>(
+                                &plan,
+                                "search_map",
+                                "cluster_exact_fallback",
+                                partition.as_deref(),
+                                RenderRequest::Cluster(None),
+                            )?)
+                        })),
+                        _ => None,
+                    };
+                    let mut page = self
+                        .execute_planned_map(&plan, list, explain_cluster, exact_fallback, deadline)
+                        .await?;
+                    page.next_cursor = if page.data.len() == plan.paging.size as usize {
+                        self.map_cursor(&plan, page.data.last())?
+                    } else {
+                        None
+                    };
                     self.format_map_rows::<E>(&mut page.data)?;
                     self.extensions
                         .filter_rows::<E>("search_map", &mut page.data)?;

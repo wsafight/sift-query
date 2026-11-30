@@ -48,15 +48,55 @@ impl<T: IntoCursorValue> IntoCursorValue for Option<T> {
     }
 }
 
+/// Pagination direction carried inside a signed cursor token.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum CursorDirection {
+    /// Fetches the next page after the cursor position.
+    #[default]
+    Forward,
+    /// Fetches the previous page before the cursor position.
+    Backward,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cursor {
     pub(super) values: Vec<CursorValue>,
+    pub(super) direction: CursorDirection,
+    pub(super) filter_fingerprint: Option<u64>,
 }
 
 impl Cursor {
     #[must_use]
     pub fn values(&self) -> &[CursorValue] {
         &self.values
+    }
+
+    #[must_use]
+    pub const fn direction(&self) -> CursorDirection {
+        self.direction
+    }
+
+    #[must_use]
+    pub const fn is_backward(&self) -> bool {
+        matches!(self.direction, CursorDirection::Backward)
+    }
+
+    #[must_use]
+    pub const fn filter_fingerprint(&self) -> Option<u64> {
+        self.filter_fingerprint
+    }
+
+    #[must_use]
+    pub const fn with_direction(mut self, direction: CursorDirection) -> Self {
+        self.direction = direction;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_filter_fingerprint(mut self, filter_fingerprint: Option<u64>) -> Self {
+        self.filter_fingerprint = filter_fingerprint;
+        self
     }
 }
 

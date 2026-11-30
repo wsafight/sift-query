@@ -107,6 +107,15 @@ impl<E: SearchEntity> QueryPlan<E> {
                 .into());
             }
             if let Some(cursor) = cursor {
+                if let Some(token_fp) = cursor.filter_fingerprint()
+                    && token_fp != query.inner.predicate.fingerprint()
+                {
+                    return Err(ParamError::InvalidValue {
+                        field: "cursor".to_owned(),
+                        reason: "cursor filter predicate changed".to_owned(),
+                    }
+                    .into());
+                }
                 for (order, value) in query.inner.order.iter().zip(cursor.values()) {
                     if E::cursor_key_non_null(order.field)
                         && matches!(value, crate::CursorValue::Null)
@@ -198,6 +207,7 @@ impl<E: SearchEntity> QueryPlan<E> {
             force_empty: query.inner.force_empty,
             field_access: scope.field_access.clone(),
             policy_fingerprint: query.inner.policy_fingerprint,
+            filter_fingerprint: query.inner.predicate.fingerprint(),
             _entity: PhantomData,
         };
         for order in &plan.order {

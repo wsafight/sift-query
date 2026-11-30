@@ -16,8 +16,9 @@ pub use sift_query_sqlx_common::{
     BackendCapability, BackendCapabilitySet, BackendKind, CsvColumn, CsvExportDescriptor,
     CsvExportPolicy, CursorPage, DictionaryLabelLoader, EnrichContext, ExportLimiter,
     ExtensionError, ExtensionFuture, Label, LabelEnricher, LabelFailurePolicy, LabelLoader,
-    LabelTarget, MissingLabelPolicy, NdjsonExportDescriptor, NdjsonExportPolicy, Page,
-    PageEnricher, QueryObservation, QueryObserver, RowMap, ScanPolicy, SummaryValue, TimeoutStage,
+    LabelTarget, MissingLabelPolicy, MissingRelationPolicy, NdjsonExportDescriptor,
+    NdjsonExportPolicy, Page, PageEnricher, QueryObservation, QueryObserver, RelationCardinality,
+    RelationEnricher, RelationLoader, RowMap, ScanPolicy, SummaryValue, TimeoutStage,
     TypedPageEnricher, backend_capabilities,
 };
 

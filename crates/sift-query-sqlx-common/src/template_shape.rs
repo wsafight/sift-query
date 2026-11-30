@@ -59,7 +59,7 @@ impl<Tag: Copy + Eq + Hash> TemplateShapeKey<Tag> {
             PagingMode::Offset => (1, None),
             PagingMode::Cursor(None) => (2, None),
             PagingMode::Cursor(Some(cursor)) => (
-                3,
+                if cursor.is_backward() { 4 } else { 3 },
                 Some(
                     cursor
                         .values()

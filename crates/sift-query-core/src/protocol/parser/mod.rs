@@ -80,6 +80,7 @@ impl<'policy> ParamParser<'policy> {
             controls.offset,
             controls.cursor,
             &order,
+            predicate.fingerprint(),
         );
         validate_order_bind_budget::<E>(&predicate, &order, self.policy.limits())?;
         let (paging, force_empty) = match paging {

@@ -1,5 +1,5 @@
 use sift_query_core::{
-    CursorValue, PagingMode, ParamError, QueryPlan, SearchEntity, SearchProjection,
+    CursorDirection, CursorValue, PagingMode, ParamError, QueryPlan, SearchEntity, SearchProjection,
 };
 
 use crate::{PgSearchError, PgSiftQuery, RowMap};
@@ -9,6 +9,15 @@ impl PgSiftQuery {
         &self,
         plan: &QueryPlan<E>,
         row: Option<&E>,
+    ) -> Result<Option<String>, PgSearchError> {
+        self.entity_cursor_with_direction(plan, row, CursorDirection::Forward)
+    }
+
+    pub(crate) fn entity_cursor_with_direction<E: SearchEntity>(
+        &self,
+        plan: &QueryPlan<E>,
+        row: Option<&E>,
+        direction: CursorDirection,
     ) -> Result<Option<String>, PgSearchError> {
         if !matches!(plan.paging.mode, PagingMode::Cursor(_)) || plan.paging.size == 0 {
             return Ok(None);
@@ -35,7 +44,12 @@ impl PgSiftQuery {
             })
             .collect::<Result<Vec<_>, _>>()?;
         codec
-            .encode::<E>(&plan.order, &values)
+            .encode_with_options::<E>(
+                &plan.order,
+                &values,
+                direction,
+                Some(plan.filter_fingerprint()),
+            )
             .map(Some)
             .map_err(PgSearchError::Param)
     }
@@ -44,6 +58,15 @@ impl PgSiftQuery {
         &self,
         plan: &QueryPlan<E>,
         row: Option<&RowMap>,
+    ) -> Result<Option<String>, PgSearchError> {
+        self.map_cursor_with_direction(plan, row, CursorDirection::Forward)
+    }
+
+    pub(crate) fn map_cursor_with_direction<E: SearchEntity>(
+        &self,
+        plan: &QueryPlan<E>,
+        row: Option<&RowMap>,
+        direction: CursorDirection,
     ) -> Result<Option<String>, PgSearchError> {
         if !matches!(plan.paging.mode, PagingMode::Cursor(_)) || plan.paging.size == 0 {
             return Ok(None);
@@ -75,7 +98,12 @@ impl PgSiftQuery {
             })
             .collect::<Result<Vec<_>, _>>()?;
         codec
-            .encode::<E>(&plan.order, &values)
+            .encode_with_options::<E>(
+                &plan.order,
+                &values,
+                direction,
+                Some(plan.filter_fingerprint()),
+            )
             .map(Some)
             .map_err(PgSearchError::Param)
     }
@@ -84,6 +112,19 @@ impl PgSiftQuery {
         &self,
         plan: &QueryPlan<E>,
         row: Option<&P>,
+    ) -> Result<Option<String>, PgSearchError>
+    where
+        E: SearchEntity,
+        P: SearchProjection<E>,
+    {
+        self.projection_cursor_with_direction(plan, row, CursorDirection::Forward)
+    }
+
+    pub(crate) fn projection_cursor_with_direction<E, P>(
+        &self,
+        plan: &QueryPlan<E>,
+        row: Option<&P>,
+        direction: CursorDirection,
     ) -> Result<Option<String>, PgSearchError>
     where
         E: SearchEntity,
@@ -114,7 +155,12 @@ impl PgSiftQuery {
             })
             .collect::<Result<Vec<_>, _>>()?;
         codec
-            .encode::<E>(&plan.order, &values)
+            .encode_with_options::<E>(
+                &plan.order,
+                &values,
+                direction,
+                Some(plan.filter_fingerprint()),
+            )
             .map(Some)
             .map_err(PgSearchError::Param)
     }

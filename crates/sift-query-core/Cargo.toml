@@ -21,7 +21,9 @@ serde = ["dep:serde", "ipnet?/serde"]
 uuid = ["dep:uuid"]
 postgres-types = ["json", "dep:ipnet"]
 metadata = ["json"]
+utoipa = ["metadata", "dep:utoipa"]
 rsql = []
+aip160 = []
 
 [dependencies]
 base64.workspace = true
@@ -36,6 +38,7 @@ serde_json = { workspace = true, optional = true, features=["arbitrary_precision
 sha2.workspace = true
 sift-query-algorithm.workspace = true
 thiserror.workspace = true
+utoipa = { version = "5", optional = true }
 uuid = { workspace = true, optional = true }
 
 [dev-dependencies]

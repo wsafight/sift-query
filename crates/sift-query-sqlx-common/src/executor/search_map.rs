@@ -53,13 +53,41 @@ where
                     if plan.force_empty || size == 0 {
                         return Ok(CursorPage::empty());
                     }
+                    let backward = plan.is_backward_cursor();
+                    let had_cursor = matches!(
+                        plan.paging.mode,
+                        sift_query_core::PagingMode::Cursor(Some(_))
+                    );
                     let mut data = self.fetch_raw_maps(self.render_list(&plan)?, &plan).await?;
-                    let has_more = data.len() > size as usize;
-                    if has_more {
+                    let overflow = data.len() > size as usize;
+                    if overflow {
                         data.truncate(size as usize);
                     }
+                    if backward {
+                        data.reverse();
+                    }
+                    let (has_more, has_prev) = if backward {
+                        (!data.is_empty(), overflow)
+                    } else {
+                        (overflow, had_cursor && !data.is_empty())
+                    };
                     let next_cursor = if has_more {
-                        map_cursor(&self.policy, &plan, data.last())?
+                        crate::map_cursor_with_direction(
+                            &self.policy,
+                            &plan,
+                            data.last(),
+                            sift_query_core::CursorDirection::Forward,
+                        )?
+                    } else {
+                        None
+                    };
+                    let prev_cursor = if has_prev {
+                        crate::map_cursor_with_direction(
+                            &self.policy,
+                            &plan,
+                            data.first(),
+                            sift_query_core::CursorDirection::Backward,
+                        )?
                     } else {
                         None
                     };
@@ -78,11 +106,8 @@ where
                         )
                         .await
                         .map_err(SearchError::Extension)?;
-                    Ok(CursorPage {
-                        data: page.data,
-                        next_cursor,
-                        has_more,
-                    })
+                    Ok(CursorPage::new(page.data, next_cursor, has_more)
+                        .with_prev(prev_cursor, has_prev))
                 },
                 |page| page.data.len(),
             )

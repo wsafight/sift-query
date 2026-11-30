@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 — 2026-11-30
+
+### Added
+
+- **PostgreSQL planner & estimated count strategies**: added `CountStrategy::Planned` (uses PostgreSQL `EXPLAIN (FORMAT JSON)` `Plan Rows` without executing `COUNT(*)`) and `CountStrategy::Estimated { threshold }` (uses exact `COUNT(*)` when estimated rows are at or below `threshold`, otherwise returns the planner estimate).
+- **Bidirectional, filter-bound cursor pagination**:
+  - Added `CursorDirection` (`Forward` / `Backward`) and v2 signed cursor framing (`CursorCodec::encode_with_options`, `CursorCodec::decode_with_filter`) that binds a deterministic 64-bit `PredicateArena::fingerprint()` into issued cursor tokens. Changing query filters while reusing a previous cursor is now rejected before touching the database; legacy v1 tokens remain decodable.
+  - Added `prev_cursor` and `has_prev` fields (with `CursorPage::with_prev`) across PostgreSQL, MySQL/MariaDB, and SQLite (`search_cursor`, `search_map_cursor`, `search_as_cursor`), plus `QueryBuilder::cursor_first` and `QueryBuilder::cursor_before`.
+- **Portable MySQL / SQLite facets & numeric buckets**: added `facets` (including disjunctive `excluding_self_filter()` while preserving `base_where` and `ServerScope`) and `numeric_buckets` on `MySqlSiftQuery` and `SqliteSiftQuery` via `sift-query-sqlx-common`.
+- **Time-series bucket gap filling**: added `TimeBucketRequest::with_fill_missing(start, end)` and `apply_fill_missing` (under `chrono`, capped at 1,000 buckets) to fill missing zero-count buckets across `hour`/`day`/`week`/`month` ranges while preserving explicit `"null"` buckets.
+- **Bounded two-query relation preloading**: added `RelationEnricher`, `RelationLoader`, `RelationCardinality` (`BelongsTo` / `HasMany { max_items_per_key }`), and `MissingRelationPolicy` in `sift-query-sqlx-common` (re-exported by `sift-query`) for bounded batch preloading without distorting `COUNT(*)` or cursor pagination.
+- **Google AIP-160 filter parser (`aip160` feature)**: added `sift_query::aip160::parse::<E>(input, &policy)` supporting a bounded AIP-160 subset (`=`, `!=`, `<`, `<=`, `>`, `>=`, `:`, `AND`/implicit conjunction, `OR`, `NOT`/`-`, grouping, and quoted literals) validated through `ParamParser`.
+- **`utoipa` OpenAPI 3.1 integration (`utoipa` feature)**: added `metadata::utoipa_parameters`, `metadata::utoipa_request_body`, and `metadata::apply_to_operation` for direct Swagger/OpenAPI integration.
+- **TypeScript `@sift-query/client` package & adapters**: upgraded `clients/package.json` with npm exports and `sift-query-gen` CLI bin, and added zero-dependency TanStack Table (`clients/tanstack-table.ts`) and Refine DataProvider (`clients/refine.ts`) adapters.
+
 ## 0.3.1 — 2026-11-30
 
 ### Added

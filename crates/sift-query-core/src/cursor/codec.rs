@@ -1,4 +1,4 @@
-use super::{Cursor, CursorValue, invalid_cursor};
+use super::{Cursor, CursorDirection, CursorValue, invalid_cursor};
 use crate::{ConfigError, OrderBy, ParamError, ScalarValue, SearchEntity};
 use base64::Engine;
 use hmac::{Hmac, Mac};
@@ -6,6 +6,10 @@ use sha2::Sha256;
 use std::fmt;
 type HmacSha256 = Hmac<Sha256>;
 const VERSION: u8 = 1;
+const VERSION_V2: u8 = 2;
+const FLAG_HAS_FILTER_FINGERPRINT: u8 = 1 << 0;
+const FLAG_BACKWARD: u8 = 1 << 1;
+const KNOWN_FLAGS_MASK: u8 = FLAG_HAS_FILTER_FINGERPRINT | FLAG_BACKWARD;
 const SIGNATURE_BYTES: usize = 32;
 const MAX_FALLBACK_KEYS: usize = 8;
 
@@ -88,12 +92,42 @@ impl CursorCodec {
         order: &[OrderBy],
         values: &[CursorValue],
     ) -> Result<String, ParamError> {
+        self.encode_with_options::<E>(order, values, CursorDirection::Forward, None)
+    }
+
+    /// Encodes a signed cursor token carrying an optional direction and filter
+    /// fingerprint.
+    ///
+    /// When `direction` is [`CursorDirection::Forward`] and `filter_fingerprint`
+    /// is `None`, the legacy v1 wire format is emitted for full backward
+    /// compatibility; otherwise v2 framing is used.
+    pub fn encode_with_options<E: SearchEntity>(
+        &self,
+        order: &[OrderBy],
+        values: &[CursorValue],
+        direction: CursorDirection,
+        filter_fingerprint: Option<u64>,
+    ) -> Result<String, ParamError> {
         if order.len() != values.len() || order.len() > usize::from(u8::MAX) {
             return Err(invalid_cursor("cursor value count does not match ordering"));
         }
-        let mut payload = Vec::with_capacity(10 + order.len() * 16 + SIGNATURE_BYTES);
-        payload.push(VERSION);
+        let use_v2 = matches!(direction, CursorDirection::Backward) || filter_fingerprint.is_some();
+        let mut payload = Vec::with_capacity(20 + order.len() * 16 + SIGNATURE_BYTES);
+        payload.push(if use_v2 { VERSION_V2 } else { VERSION });
         payload.extend_from_slice(&E::META.schema_fingerprint.to_be_bytes());
+        if use_v2 {
+            let mut flags = 0u8;
+            if filter_fingerprint.is_some() {
+                flags |= FLAG_HAS_FILTER_FINGERPRINT;
+            }
+            if matches!(direction, CursorDirection::Backward) {
+                flags |= FLAG_BACKWARD;
+            }
+            payload.push(flags);
+            if let Some(fp) = filter_fingerprint {
+                payload.extend_from_slice(&fp.to_be_bytes());
+            }
+        }
         payload.push(u8::try_from(order.len()).map_err(|_| invalid_cursor("too many keys"))?);
         for (item, value) in order.iter().zip(values) {
             if E::cursor_key_non_null(item.field) && matches!(value, CursorValue::Null) {
@@ -121,6 +155,17 @@ impl CursorCodec {
         token: &str,
         order: &[OrderBy],
     ) -> Result<Cursor, ParamError> {
+        self.decode_with_filter::<E>(token, order, None)
+    }
+
+    /// Decodes a v1 or v2 signed cursor token and optionally verifies that its
+    /// bound filter fingerprint matches `expected_filter_fingerprint`.
+    pub fn decode_with_filter<E: SearchEntity>(
+        &self,
+        token: &str,
+        order: &[OrderBy],
+        expected_filter_fingerprint: Option<u64>,
+    ) -> Result<Cursor, ParamError> {
         let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
             .decode(token)
             .map_err(|_| invalid_cursor("cursor is not valid base64url"))?;
@@ -133,11 +178,37 @@ impl CursorCodec {
             return Err(invalid_cursor("cursor signature is invalid"));
         }
         let mut reader = Reader::new(payload);
-        if reader.u8()? != VERSION {
+        let version = reader.u8()?;
+        if version != VERSION && version != VERSION_V2 {
             return Err(invalid_cursor("unsupported cursor version"));
         }
         if reader.u64()? != E::META.schema_fingerprint {
             return Err(invalid_cursor("cursor belongs to another entity schema"));
+        }
+        let (direction, filter_fingerprint) = if version == VERSION_V2 {
+            let flags = reader.u8()?;
+            if flags & !KNOWN_FLAGS_MASK != 0 {
+                return Err(invalid_cursor("unsupported cursor flags"));
+            }
+            let fp = if flags & FLAG_HAS_FILTER_FINGERPRINT != 0 {
+                Some(reader.u64()?)
+            } else {
+                None
+            };
+            let dir = if flags & FLAG_BACKWARD != 0 {
+                CursorDirection::Backward
+            } else {
+                CursorDirection::Forward
+            };
+            (dir, fp)
+        } else {
+            (CursorDirection::Forward, None)
+        };
+        if let (Some(token_fp), Some(expected_fp)) =
+            (filter_fingerprint, expected_filter_fingerprint)
+            && token_fp != expected_fp
+        {
+            return Err(invalid_cursor("cursor filter predicate changed"));
         }
         let count = usize::from(reader.u8()?);
         if count != order.len() {
@@ -168,7 +239,11 @@ impl CursorCodec {
         if !reader.is_empty() {
             return Err(invalid_cursor("cursor contains trailing data"));
         }
-        Ok(Cursor { values })
+        Ok(Cursor {
+            values,
+            direction,
+            filter_fingerprint,
+        })
     }
 }
 

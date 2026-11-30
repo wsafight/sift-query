@@ -502,6 +502,28 @@ macro_rules! define_portable_facade {
                 self.inner
                     .scan_map_stream_with_scopes(query, scope, group_scope, policy)
             }
+
+            /// Executes bounded server-declared facets using the same filters,
+            /// field-access policy, and authorization scope as the source query.
+            pub async fn facets<E: $crate::core::SearchEntity>(
+                &self,
+                query: impl $crate::core::QueryInput<E>,
+                scope: &$crate::core::ServerScope<E>,
+                requests: &[$crate::core::FacetRequest],
+            ) -> Result<Vec<$crate::core::FacetResult>, $crate::SearchError> {
+                self.inner.facets(query, scope, requests).await
+            }
+
+            /// Executes bounded numeric bucket aggregations using the same filters,
+            /// field-access policy, and authorization scope as the source query.
+            pub async fn numeric_buckets<E: $crate::core::SearchEntity>(
+                &self,
+                query: impl $crate::core::QueryInput<E>,
+                scope: &$crate::core::ServerScope<E>,
+                requests: &[$crate::core::NumericBucketRequest<E>],
+            ) -> Result<Vec<$crate::core::BucketResult>, $crate::SearchError> {
+                self.inner.numeric_buckets(query, scope, requests).await
+            }
         }
     };
 }

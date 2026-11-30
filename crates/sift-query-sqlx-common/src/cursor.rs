@@ -1,4 +1,6 @@
-use sift_query_core::{CursorValue, PagingMode, ParamError, QueryPlan, QueryPolicy, SearchEntity};
+use sift_query_core::{
+    CursorDirection, CursorValue, PagingMode, ParamError, QueryPlan, QueryPolicy, SearchEntity,
+};
 
 use crate::{RowMap, SearchError};
 
@@ -26,6 +28,16 @@ pub fn entity_cursor<E: SearchEntity>(
     plan: &QueryPlan<E>,
     row: Option<&E>,
 ) -> Result<Option<String>, SearchError> {
+    entity_cursor_with_direction(policy, plan, row, CursorDirection::Forward)
+}
+
+/// Encodes a directional, filter-bound cursor token from an entity row.
+pub fn entity_cursor_with_direction<E: SearchEntity>(
+    policy: &QueryPolicy,
+    plan: &QueryPlan<E>,
+    row: Option<&E>,
+    direction: CursorDirection,
+) -> Result<Option<String>, SearchError> {
     if !matches!(plan.paging.mode, PagingMode::Cursor(_)) || plan.paging.size == 0 {
         return Ok(None);
     }
@@ -49,7 +61,12 @@ pub fn entity_cursor<E: SearchEntity>(
                 })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Some(codec.encode::<E>(&plan.order, &values)?))
+    Ok(Some(codec.encode_with_options::<E>(
+        &plan.order,
+        &values,
+        direction,
+        Some(plan.filter_fingerprint()),
+    )?))
 }
 
 /// Encodes the next cursor token from the last unformatted `RowMap` when cursor paging is active.
@@ -57,6 +74,16 @@ pub fn map_cursor<E: SearchEntity>(
     policy: &QueryPolicy,
     plan: &QueryPlan<E>,
     row: Option<&RowMap>,
+) -> Result<Option<String>, SearchError> {
+    map_cursor_with_direction(policy, plan, row, CursorDirection::Forward)
+}
+
+/// Encodes a directional, filter-bound cursor token from an unformatted `RowMap`.
+pub fn map_cursor_with_direction<E: SearchEntity>(
+    policy: &QueryPolicy,
+    plan: &QueryPlan<E>,
+    row: Option<&RowMap>,
+    direction: CursorDirection,
 ) -> Result<Option<String>, SearchError> {
     if !matches!(plan.paging.mode, PagingMode::Cursor(_)) || plan.paging.size == 0 {
         return Ok(None);
@@ -86,5 +113,10 @@ pub fn map_cursor<E: SearchEntity>(
             CursorValue::from_row_value(value)
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Some(codec.encode::<E>(&plan.order, &values)?))
+    Ok(Some(codec.encode_with_options::<E>(
+        &plan.order,
+        &values,
+        direction,
+        Some(plan.filter_fingerprint()),
+    )?))
 }

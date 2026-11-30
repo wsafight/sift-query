@@ -2,6 +2,11 @@
 use crate::{ParamError, QueryPolicy, SearchEntity};
 use serde_json::{Value, json};
 
+#[cfg(feature = "utoipa")]
+mod utoipa_ext;
+#[cfg(feature = "utoipa")]
+pub use utoipa_ext::{apply_to_operation, utoipa_parameters, utoipa_request_body};
+
 pub fn describe<E: SearchEntity>(policy: &QueryPolicy) -> Result<Value, ParamError> {
     policy.validate_operators::<E>()?;
     policy.validate_codecs::<E>()?;

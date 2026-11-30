@@ -32,10 +32,14 @@ pub use csv::{
     validate_export_policy, write_record, write_record_into, write_row_batch, write_row_into,
     write_rows,
 };
-pub use cursor::{cursor_page_size, entity_cursor, map_cursor};
+pub use cursor::{
+    cursor_page_size, entity_cursor, entity_cursor_with_direction, map_cursor,
+    map_cursor_with_direction,
+};
 pub use enrichment::{
     DictionaryLabelLoader, EnrichContext, ExtensionError, ExtensionFuture, Extensions, Label,
-    LabelEnricher, LabelFailurePolicy, LabelLoader, LabelTarget, MissingLabelPolicy, PageEnricher,
+    LabelEnricher, LabelFailurePolicy, LabelLoader, LabelTarget, MissingLabelPolicy,
+    MissingRelationPolicy, PageEnricher, RelationCardinality, RelationEnricher, RelationLoader,
     TypedPageEnricher,
 };
 pub use error::{SearchError, TimeoutStage};

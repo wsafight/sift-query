@@ -21,12 +21,30 @@ impl SortOrder {
             _ => None,
         }
     }
+
+    #[must_use]
+    pub const fn reversed(self) -> Self {
+        match self {
+            Self::Asc => Self::Desc,
+            Self::Desc => Self::Asc,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum NullOrder {
     First,
     Last,
+}
+
+impl NullOrder {
+    #[must_use]
+    pub const fn reversed(self) -> Self {
+        match self {
+            Self::First => Self::Last,
+            Self::Last => Self::First,
+        }
+    }
 }
 
 impl From<SortOrder> for NullOrder {
@@ -43,6 +61,17 @@ pub struct OrderBy {
     pub field: FieldId,
     pub direction: SortOrder,
     pub nulls: NullOrder,
+}
+
+impl OrderBy {
+    #[must_use]
+    pub const fn reversed(self) -> Self {
+        Self {
+            field: self.field,
+            direction: self.direction.reversed(),
+            nulls: self.nulls.reversed(),
+        }
+    }
 }
 
 impl From<crate::OrderMeta> for OrderBy {
@@ -175,6 +204,11 @@ impl<E> UserQuery<E> {
     #[must_use]
     pub fn is_forced_empty(&self) -> bool {
         self.inner.force_empty
+    }
+
+    #[must_use]
+    pub fn filter_fingerprint(&self) -> u64 {
+        self.inner.predicate.fingerprint()
     }
 }
 
@@ -309,7 +343,34 @@ pub struct QueryPlan<E: SearchEntity> {
     pub force_empty: bool,
     field_access: FieldAccessPolicy<E>,
     policy_fingerprint: u64,
+    filter_fingerprint: u64,
     _entity: PhantomData<fn() -> E>,
+}
+
+impl<E: SearchEntity> QueryPlan<E> {
+    #[must_use]
+    pub const fn filter_fingerprint(&self) -> u64 {
+        self.filter_fingerprint
+    }
+
+    #[must_use]
+    pub fn is_backward_cursor(&self) -> bool {
+        matches!(
+            &self.paging.mode,
+            PagingMode::Cursor(Some(cursor)) if cursor.is_backward()
+        )
+    }
+
+    /// Returns the effective `ORDER BY` used when rendering the SQL query
+    /// (reversed when paginating backward with a cursor).
+    #[must_use]
+    pub fn effective_order(&self) -> Vec<OrderBy> {
+        if self.is_backward_cursor() {
+            self.order.iter().copied().map(OrderBy::reversed).collect()
+        } else {
+            self.order.clone()
+        }
+    }
 }
 
 mod construct;

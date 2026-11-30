@@ -49,17 +49,29 @@ pub struct CursorPage<T> {
     pub data: Vec<T>,
     pub next_cursor: Option<String>,
     pub has_more: bool,
+    pub prev_cursor: Option<String>,
+    pub has_prev: bool,
 }
 
 impl<T> CursorPage<T> {
-    /// Creates a cursor page from its component fields.
+    /// Creates a cursor page from its forward pagination fields.
     #[must_use]
     pub fn new(data: Vec<T>, next_cursor: Option<String>, has_more: bool) -> Self {
         Self {
             data,
             next_cursor,
             has_more,
+            prev_cursor: None,
+            has_prev: false,
         }
+    }
+
+    /// Attaches backward pagination metadata to this cursor page.
+    #[must_use]
+    pub fn with_prev(mut self, prev_cursor: Option<String>, has_prev: bool) -> Self {
+        self.prev_cursor = prev_cursor;
+        self.has_prev = has_prev;
+        self
     }
 
     /// Creates an empty cursor page. An empty page never has a continuation.
@@ -69,6 +81,8 @@ impl<T> CursorPage<T> {
             data: Vec::new(),
             next_cursor: None,
             has_more: false,
+            prev_cursor: None,
+            has_prev: false,
         }
     }
 }

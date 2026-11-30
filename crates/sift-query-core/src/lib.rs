@@ -12,6 +12,8 @@ mod protocol;
 mod query;
 #[cfg(feature = "postgres-types")]
 pub use model::native::Int8Range;
+#[cfg(feature = "aip160")]
+pub use protocol::aip160;
 #[cfg(feature = "rsql")]
 pub use protocol::rsql;
 
@@ -23,7 +25,7 @@ pub use codecs::{
 };
 #[cfg(feature = "chrono")]
 pub use codecs::{DateCodec, DateTimeCodec, TimeCodec, TimestampCodec};
-pub use cursor::{Cursor, CursorCodec, CursorValue, IntoCursorValue};
+pub use cursor::{Cursor, CursorCodec, CursorDirection, CursorValue, IntoCursorValue};
 pub use error::{ConfigError, ParamError, PlanError};
 pub use extensions::{
     DefaultParamFilter, IndexedArrayParamFilter, JsonArrayParamFilter, RawParamFilter,

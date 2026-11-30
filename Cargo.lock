@@ -2471,7 +2471,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sift-query"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "sift-query-core",
  "sift-query-derive",
@@ -2484,11 +2484,11 @@ dependencies = [
 
 [[package]]
 name = "sift-query-algorithm"
-version = "0.3.1"
+version = "0.4.0"
 
 [[package]]
 name = "sift-query-core"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2503,12 +2503,13 @@ dependencies = [
  "sha2 0.10.9",
  "sift-query-algorithm",
  "thiserror 2.0.21",
+ "utoipa",
  "uuid",
 ]
 
 [[package]]
 name = "sift-query-derive"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2520,7 +2521,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-example-actix-postgres"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "actix-web",
  "serde",
@@ -2530,7 +2531,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-example-axum-postgres"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "axum",
  "serde",
@@ -2542,7 +2543,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-example-axum-sqlite"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "axum",
  "serde",
@@ -2554,7 +2555,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-example-poem-postgres"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "poem",
  "serde",
@@ -2565,7 +2566,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-mysql"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-stream",
  "chrono",
@@ -2585,7 +2586,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-sqlite"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-stream",
  "chrono",
@@ -2605,7 +2606,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-sqlx"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "actix-web",
  "async-stream",
@@ -2636,7 +2637,7 @@ dependencies = [
 
 [[package]]
 name = "sift-query-sqlx-common"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "actix-web",
  "async-stream",
@@ -3002,7 +3003,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys",
@@ -3405,6 +3406,29 @@ name = "utf8_iter"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
+
+[[package]]
+name = "utoipa"
+version = "5.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8bde15df68e80b16c7d16b9616e80770ad158988daa56a27dccd1e55558b0160"
+dependencies = [
+ "indexmap",
+ "serde",
+ "serde_json",
+ "utoipa-gen",
+]
+
+[[package]]
+name = "utoipa-gen"
+version = "5.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ba0b99ee52df3028635d93840c797102da61f8a7bb3cf751032455895b52ef8"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "uuid"

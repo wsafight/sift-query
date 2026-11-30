@@ -3,7 +3,7 @@ use crate::ParamError;
 mod codec;
 mod value;
 pub use codec::CursorCodec;
-pub use value::{Cursor, CursorValue, IntoCursorValue};
+pub use value::{Cursor, CursorDirection, CursorValue, IntoCursorValue};
 
 fn invalid_cursor(reason: &str) -> ParamError {
     ParamError::InvalidValue {

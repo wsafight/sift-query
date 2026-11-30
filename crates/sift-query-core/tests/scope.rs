@@ -254,19 +254,13 @@ fn scope_composition_rejects_empty_input() {
 
 #[test]
 fn scope_composition_enforces_its_own_limits() {
-    let limits = ScopeLimits {
-        max_conditions: 1,
-        max_logical_values: 512,
-    };
+    let limits = ScopeLimits::default().with_max_conditions(1);
     assert_eq!(
         ServerScope::all_with_limits([scope_one(), scope_two()], limits).unwrap_err(),
         ParamError::TooComplex("server scope condition count")
     );
 
-    let limits = ScopeLimits {
-        max_conditions: 64,
-        max_logical_values: 1,
-    };
+    let limits = ScopeLimits::default().with_max_logical_values(1);
     assert_eq!(
         ServerScope::any_with_limits([scope_one(), scope_two()], limits).unwrap_err(),
         ParamError::TooComplex("server scope logical value count")
@@ -275,10 +269,7 @@ fn scope_composition_enforces_its_own_limits() {
 
 #[test]
 fn scope_builder_enforces_its_own_limits() {
-    let limits = ScopeLimits {
-        max_conditions: 1,
-        max_logical_values: 512,
-    };
+    let limits = ScopeLimits::default().with_max_conditions(1);
     assert_eq!(
         ServerScope::<RichEntity>::builder(limits)
             .eq(id(), 1_i64)
@@ -288,10 +279,7 @@ fn scope_builder_enforces_its_own_limits() {
         ParamError::TooComplex("server scope condition count")
     );
 
-    let limits = ScopeLimits {
-        max_conditions: 64,
-        max_logical_values: 1,
-    };
+    let limits = ScopeLimits::default().with_max_logical_values(1);
     assert_eq!(
         ServerScope::<RichEntity>::builder(limits)
             .in_list(id(), [1_i64, 2_i64])

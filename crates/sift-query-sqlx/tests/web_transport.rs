@@ -94,10 +94,8 @@ async fn actual_extractors_accept_get_post_and_enforce_configured_body_limits() 
         assert_eq!(axum_params, actix_params);
         assert_eq!(axum_params, poem_params);
     }
-    let config = SearchParamConfig {
-        limits: sift_query_sqlx::core::QueryLimits::default().with_max_raw_query_bytes(3),
-        ..Default::default()
-    };
+    let config = SearchParamConfig::default()
+        .with_limits(sift_query_sqlx::core::QueryLimits::default().with_max_raw_query_bytes(3));
     let request = axum::http::Request::builder()
         .method("POST")
         .uri("/users")

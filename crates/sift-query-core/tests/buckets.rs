@@ -21,7 +21,35 @@ fn numeric_buckets_require_sorted_matching_boundaries() {
 
 #[test]
 fn time_bucket_timezones_are_server_validated() {
-    let request = TimeBucketRequest::new(id(), TimeBucketUnit::Day, "UTC");
-    assert!(request.is_ok());
-    assert!(TimeBucketRequest::new(id(), TimeBucketUnit::Day, "UTC'; DROP TABLE users").is_err());
+    for valid in [
+        "UTC",
+        "Asia/Shanghai",
+        "America/Argentina/Buenos_Aires",
+        "Etc/GMT+8",
+        "+08:00",
+        "UTC-05:30",
+    ] {
+        let request = TimeBucketRequest::new(id(), TimeBucketUnit::Day, valid);
+        assert!(request.is_ok(), "timezone {valid:?} should be accepted");
+    }
+
+    let too_long: &'static str =
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    assert_eq!(too_long.len(), 65);
+    for hostile in [
+        "",
+        too_long,
+        "UTC'; DROP TABLE users",
+        "UTC\\",
+        "Asia Shanghai",
+        "UTC\n",
+        "UTC--",
+        "UTC/*",
+        "UTC;SELECT 1",
+    ] {
+        assert!(
+            TimeBucketRequest::new(id(), TimeBucketUnit::Day, hostile).is_err(),
+            "timezone {hostile:?} must be rejected"
+        );
+    }
 }

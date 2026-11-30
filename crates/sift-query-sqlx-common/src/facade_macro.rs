@@ -118,6 +118,10 @@ macro_rules! define_portable_facade {
                 self
             }
 
+            pub fn clear_shape_cache(&self) {
+                self.inner.clear_shape_cache();
+            }
+
             pub fn parse<E: $crate::core::SearchEntity>(
                 &self,
                 raw: &$crate::core::RawParams,

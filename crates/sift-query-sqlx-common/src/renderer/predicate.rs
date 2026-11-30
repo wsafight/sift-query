@@ -186,6 +186,10 @@ pub(crate) fn custom_placeholder_indices(template: &str) -> Result<Vec<usize>, R
             break;
         };
         let token = &after_open[..close];
+        if let Some(nested_open) = token.find('{') {
+            rest = &after_open[nested_open..];
+            continue;
+        }
         if !token.is_empty() && token.bytes().all(|byte| byte.is_ascii_digit()) {
             let index = token.parse::<usize>().map_err(|_| {
                 RenderError::InvalidCondition(format!("invalid custom placeholder {{{token}}}"))
@@ -214,6 +218,12 @@ fn render_custom_template(
             break;
         };
         let token = &after_open[..close];
+        if let Some(nested_open) = token.find('{') {
+            output.push('{');
+            output.push_str(&token[..nested_open]);
+            rest = &after_open[nested_open..];
+            continue;
+        }
         if token == "field" {
             output.push_str(column);
         } else if !token.is_empty() && token.bytes().all(|byte| byte.is_ascii_digit()) {

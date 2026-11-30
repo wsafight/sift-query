@@ -142,6 +142,7 @@ impl<E: SearchEntity> FieldAccessPolicyBuilder<E> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ScopeLimits {
     pub max_conditions: usize,
     pub max_logical_values: usize,
@@ -152,6 +153,27 @@ impl Default for ScopeLimits {
         Self {
             max_conditions: 64,
             max_logical_values: 512,
+        }
+    }
+}
+
+impl ScopeLimits {
+    /// Builder-style setters keep the struct `#[non_exhaustive]` constructible:
+    /// chain them on `Self::default()` instead of using struct literal syntax,
+    /// which is unavailable outside the defining crate.
+    #[must_use]
+    pub fn with_max_conditions(self, max_conditions: usize) -> Self {
+        Self {
+            max_conditions,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_max_logical_values(self, max_logical_values: usize) -> Self {
+        Self {
+            max_logical_values,
+            ..self
         }
     }
 }

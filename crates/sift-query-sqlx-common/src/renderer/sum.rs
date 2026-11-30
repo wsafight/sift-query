@@ -17,6 +17,17 @@ impl Renderer {
         })
     }
 
+    pub(crate) fn render_sum_cached<E: SearchEntity>(
+        &self,
+        cache: &crate::template::TemplateCache,
+        plan: &QueryPlan<E>,
+        field_id: FieldId,
+    ) -> Result<RenderedQuery, RenderError> {
+        crate::template::render_cached_in(cache, *self, plan, RenderRequest::Sum(field_id), || {
+            self.render_sum_uncached(plan, field_id)
+        })
+    }
+
     fn render_sum_uncached<E: SearchEntity>(
         &self,
         plan: &QueryPlan<E>,

@@ -32,6 +32,7 @@ impl From<CommonPoolRouteError> for PoolRouteError {
             CommonPoolRouteError::DuplicateName(name) => Self::DuplicateName(name),
             CommonPoolRouteError::MissingPool(name) => Self::MissingPool(name),
             CommonPoolRouteError::MissingEntity(entity) => Self::MissingEntity(entity),
+            // Common `Rejected(String)` cannot borrow as `&'static str` without leaking.
             CommonPoolRouteError::Rejected(_) => Self::Rejected("pool selection rejected"),
             // Future portable variants have no richer local mapping; fail closed.
             #[allow(clippy::match_same_arms)]

@@ -50,17 +50,49 @@ impl PgSiftQuery {
                 index_advice: Vec::new(),
             });
         }
-        let list = self.render::<E>(&plan, "diagnose", "list", None, RenderRequest::List)?;
+        let partition = self.extensions.resolve_partition(&plan, "diagnose")?;
+        let list = self.render::<E>(
+            &plan,
+            "diagnose",
+            "list",
+            partition.as_deref(),
+            RenderRequest::List,
+        )?;
         let cluster = self.render::<E>(
             &plan,
             "diagnose",
             "cluster",
-            None,
+            partition.as_deref(),
             RenderRequest::Cluster(None),
         )?;
         let deadline = self.deadline::<E>();
-        let list = explain_stage(self, "list", list, deadline).await?;
-        let cluster = explain_stage(self, "cluster", cluster, deadline).await?;
+        let connection = self.acquire(deadline).await?;
+        let mut connection =
+            configure_statement_timeout(connection, deadline, TimeoutStage::SchemaValidation)
+                .await?;
+        let list = match explain_stage_on(&mut connection, "list", list, deadline).await {
+            Ok(Ok(stage)) => stage,
+            Ok(Err(error)) => {
+                finish_statement::<()>(connection, Err(error), TimeoutStage::SchemaValidation)
+                    .await?;
+                unreachable!()
+            }
+            Err(error) => {
+                crate::execution::io::close_hard(connection).await;
+                return Err(error);
+            }
+        };
+        let cluster = match explain_stage_on(&mut connection, "cluster", cluster, deadline).await {
+            Ok(result) => {
+                let (_, stage) =
+                    finish_statement(connection, result, TimeoutStage::SchemaValidation).await?;
+                stage
+            }
+            Err(error) => {
+                crate::execution::io::close_hard(connection).await;
+                return Err(error);
+            }
+        };
         Ok(QueryDiagnosticReport {
             entity: E::META.entity_name,
             stages: vec![list, cluster],
@@ -69,41 +101,35 @@ impl PgSiftQuery {
     }
 }
 
-async fn explain_stage(
-    search: &PgSiftQuery,
+async fn explain_stage_on(
+    connection: &mut sqlx::postgres::PgConnection,
     phase: &'static str,
     rendered: crate::RenderedPgQuery,
     deadline: Instant,
-) -> Result<DiagnosticStage, PgSearchError> {
+) -> Result<Result<DiagnosticStage, sqlx::Error>, PgSearchError> {
     let shape_id = rendered.shape_id;
     let sql = Arc::clone(&rendered.sql);
     let prepared = prepare(rendered)?;
     let explain_sql: Arc<str> = format!("EXPLAIN (FORMAT JSON) {}", prepared.sql).into();
-    let connection = search.acquire(deadline).await?;
-    let mut connection =
-        configure_statement_timeout(connection, deadline, TimeoutStage::SchemaValidation).await?;
     let result = timeout_at(
         deadline,
-        sqlx::query_with(AssertSqlSafe(explain_sql), prepared.arguments)
-            .fetch_one(&mut *connection),
+        sqlx::query_with(AssertSqlSafe(explain_sql), prepared.arguments).fetch_one(connection),
     )
     .await;
     let Ok(result) = result else {
-        crate::execution::io::close_hard(connection).await;
         return Err(PgSearchError::Timeout(TimeoutStage::SchemaValidation));
     };
-    let (mut connection, row) =
-        finish_statement(connection, result, TimeoutStage::SchemaValidation).await?;
-    let explain_json = row
-        .try_get::<sqlx::types::Json<serde_json::Value>, _>(0)
-        .map(|value| value.0.to_string())?;
-    let _ = &mut connection;
-    Ok(DiagnosticStage {
-        phase,
-        shape_id,
-        sql,
-        explain_json,
-    })
+    Ok(result.and_then(|row| {
+        let explain_json = row
+            .try_get::<sqlx::types::Json<serde_json::Value>, _>(0)
+            .map(|value| value.0.to_string())?;
+        Ok(DiagnosticStage {
+            phase,
+            shape_id,
+            sql,
+            explain_json,
+        })
+    }))
 }
 
 fn index_advice(

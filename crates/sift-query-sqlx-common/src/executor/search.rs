@@ -58,7 +58,7 @@ where
                     if plan.force_empty || size == 0 {
                         return Ok(CursorPage::empty());
                     }
-                    let mut data = self.fetch_typed(self.renderer.render_list(&plan)?).await?;
+                    let mut data = self.fetch_typed(self.render_list(&plan)?).await?;
                     let has_more = data.len() > size as usize;
                     if has_more {
                         data.truncate(size as usize);
@@ -185,9 +185,9 @@ where
             return Ok(Page::empty());
         }
         let list = (plan.paging.size > 0)
-            .then(|| self.renderer.render_list(&plan))
+            .then(|| self.render_list(&plan))
             .transpose()?;
-        let cluster = self.renderer.render_cluster(&plan, options)?;
+        let cluster = self.render_cluster(&plan, options)?;
         let mut conn = timeout_at(deadline, self.pool.acquire())
             .await
             .map_err(|_| SearchError::Timeout(TimeoutStage::PoolAcquire))??;

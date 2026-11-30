@@ -32,6 +32,7 @@ pub struct PortableExecutor<B: Backend> {
     pub(crate) policy: QueryPolicy,
     pub(crate) timeout: Duration,
     pub(crate) renderer: Renderer,
+    pub(crate) template_cache: Arc<crate::template::TemplateCache>,
     pub(crate) scan_gate: Arc<Semaphore>,
     pub(crate) scan_wait_gate: Arc<Semaphore>,
     pub(crate) extensions: Extensions,
@@ -46,6 +47,7 @@ impl<B: Backend> Clone for PortableExecutor<B> {
             policy: self.policy.clone(),
             timeout: self.timeout,
             renderer: self.renderer,
+            template_cache: Arc::clone(&self.template_cache),
             scan_gate: Arc::clone(&self.scan_gate),
             scan_wait_gate: Arc::clone(&self.scan_wait_gate),
             extensions: self.extensions.clone(),
@@ -64,6 +66,7 @@ impl<B: Backend> PortableExecutor<B> {
             policy: QueryPolicy::default(),
             timeout,
             renderer: Renderer::new(B::DIALECT),
+            template_cache: Arc::new(crate::template::TemplateCache::default_bounded()),
             scan_gate,
             scan_wait_gate,
             extensions: Extensions::default(),
@@ -146,6 +149,43 @@ impl<B: Backend> PortableExecutor<B> {
     #[must_use]
     pub fn extensions(&self) -> &Extensions {
         &self.extensions
+    }
+
+    pub fn clear_shape_cache(&self) {
+        self.template_cache.clear();
+    }
+
+    pub(crate) fn render_list<E: SearchEntity>(
+        &self,
+        plan: &QueryPlan<E>,
+    ) -> Result<crate::RenderedQuery, crate::RenderError> {
+        self.renderer.render_list_cached(&self.template_cache, plan)
+    }
+
+    pub(crate) fn render_count<E: SearchEntity>(
+        &self,
+        plan: &QueryPlan<E>,
+    ) -> Result<crate::RenderedQuery, crate::RenderError> {
+        self.renderer
+            .render_count_cached(&self.template_cache, plan)
+    }
+
+    pub(crate) fn render_cluster<E: SearchEntity>(
+        &self,
+        plan: &QueryPlan<E>,
+        options: Option<&SearchOptions<E>>,
+    ) -> Result<crate::RenderedQuery, crate::RenderError> {
+        self.renderer
+            .render_cluster_cached(&self.template_cache, plan, options)
+    }
+
+    pub(crate) fn render_sum<E: SearchEntity>(
+        &self,
+        plan: &QueryPlan<E>,
+        field_id: sift_query_core::FieldId,
+    ) -> Result<crate::RenderedQuery, crate::RenderError> {
+        self.renderer
+            .render_sum_cached(&self.template_cache, plan, field_id)
     }
 
     pub(crate) fn plan_with_scopes<E: SearchEntity>(

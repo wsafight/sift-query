@@ -107,7 +107,15 @@ impl PgSiftQuery {
             >,
         >,
     {
-        match self.execution.strategy {
+        let strategy = match self.execution.strategy {
+            ExecutionStrategy::ParallelBestEffort
+                if self.pool.options().get_max_connections() < 2 =>
+            {
+                ExecutionStrategy::SequentialBestEffort
+            }
+            other => other,
+        };
+        match strategy {
             ExecutionStrategy::SequentialBestEffort => {
                 let connection = self.acquire(deadline).await?;
                 let connection =

@@ -284,14 +284,44 @@ fn missing_node() -> RenderError {
     RenderError::InvalidCondition("template predicate or bind value is missing".to_owned())
 }
 
-type Cache = RwLock<BoundedLruMap<TemplateKey, Arc<Template>>>;
+#[derive(Debug)]
+pub(crate) struct TemplateCache(RwLock<BoundedLruMap<TemplateKey, Arc<Template>>>);
 
-fn cache() -> &'static Cache {
-    static CACHE: OnceLock<Cache> = OnceLock::new();
-    CACHE.get_or_init(|| RwLock::new(BoundedLruMap::new(512).expect("fixed cache capacity")))
+impl TemplateCache {
+    pub(crate) fn default_bounded() -> Self {
+        Self(RwLock::new(
+            BoundedLruMap::new(512).expect("fixed cache capacity"),
+        ))
+    }
+
+    pub(crate) fn clear(&self) {
+        self.0
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+    }
+}
+
+fn global_cache() -> &'static TemplateCache {
+    static CACHE: OnceLock<TemplateCache> = OnceLock::new();
+    CACHE.get_or_init(TemplateCache::default_bounded)
 }
 
 pub(super) fn render_cached<E, F>(
+    renderer: Renderer,
+    plan: &QueryPlan<E>,
+    request: RenderRequest<'_, E>,
+    render: F,
+) -> Result<RenderedQuery, RenderError>
+where
+    E: SearchEntity,
+    F: FnOnce() -> Result<RenderedQuery, RenderError>,
+{
+    render_cached_in(global_cache(), renderer, plan, request, render)
+}
+
+pub(super) fn render_cached_in<E, F>(
+    cache: &TemplateCache,
     renderer: Renderer,
     plan: &QueryPlan<E>,
     request: RenderRequest<'_, E>,
@@ -305,7 +335,8 @@ where
         return render();
     };
     {
-        let state = cache()
+        let state = cache
+            .0
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(template) = state.touch(&key).cloned() {
@@ -315,7 +346,8 @@ where
     }
     let output = render()?;
     let template = Arc::new(Template::new(plan, &request, &output)?);
-    let mut state = cache()
+    let mut state = cache
+        .0
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     if state.peek(&key).is_none() {

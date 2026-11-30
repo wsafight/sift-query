@@ -3,15 +3,22 @@ use super::*;
 impl PgSiftQuery {
     #[must_use]
     pub fn new(pool: PgPool) -> Self {
+        let execution = PgExecutionPolicy::default();
+        let shape_cache = (execution.shape_cache_capacity > 0).then(|| {
+            Arc::new(
+                crate::QueryShapeCache::new(execution.shape_cache_capacity)
+                    .expect("default shape cache capacity is valid"),
+            )
+        });
         Self {
             pool,
             policy: QueryPolicy::default(),
-            execution: PgExecutionPolicy::default(),
+            parallel_gate: Arc::new(Semaphore::new(execution.max_parallel_queries)),
+            execution,
             renderer: PgRenderer,
-            parallel_gate: Arc::new(Semaphore::new(16)),
             scan_gate: Arc::new(Semaphore::new(4)),
             scan_wait_gate: Arc::new(Semaphore::new(16)),
-            shape_cache: None,
+            shape_cache,
             extensions: crate::enrichment::PgExtensions::default(),
             observers: crate::observe::Observers::default(),
         }

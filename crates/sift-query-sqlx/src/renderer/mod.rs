@@ -68,11 +68,11 @@ impl PgRenderer {
                     ));
                 }
                 let unit = request.unit().sql_name();
-                let timezone = request.timezone();
                 let null_label = state.bind(ScalarValue::Text("null".to_owned()));
+                let timezone = state.bind(ScalarValue::Text(request.timezone().to_owned()));
                 write!(
                     sql,
-                    "SELECT CASE WHEN {field} IS NULL THEN {null_label} ELSE (date_trunc('{unit}', {field} AT TIME ZONE '{timezone}'))::text END AS \"sq_bucket\", count(*)::bigint AS \"sq_count\" FROM {from}",
+                    "SELECT CASE WHEN {field} IS NULL THEN {null_label} ELSE (date_trunc('{unit}', {field} AT TIME ZONE {timezone}))::text END AS \"sq_bucket\", count(*)::bigint AS \"sq_count\" FROM {from}",
                     field = field.column,
                     null_label = null_label,
                     unit = unit,

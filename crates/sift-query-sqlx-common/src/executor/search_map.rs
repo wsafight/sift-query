@@ -53,9 +53,7 @@ where
                     if plan.force_empty || size == 0 {
                         return Ok(CursorPage::empty());
                     }
-                    let mut data = self
-                        .fetch_raw_maps(self.renderer.render_list(&plan)?, &plan)
-                        .await?;
+                    let mut data = self.fetch_raw_maps(self.render_list(&plan)?, &plan).await?;
                     let has_more = data.len() > size as usize;
                     if has_more {
                         data.truncate(size as usize);
@@ -139,9 +137,9 @@ where
             return Ok(Page::empty());
         }
         let list = (plan.paging.size > 0)
-            .then(|| self.renderer.render_list(&plan))
+            .then(|| self.render_list(&plan))
             .transpose()?;
-        let cluster = self.renderer.render_cluster(&plan, options)?;
+        let cluster = self.render_cluster(&plan, options)?;
         let deadline = self.deadline::<E>();
         let mut conn = timeout_at(deadline, self.pool.acquire())
             .await
@@ -236,8 +234,7 @@ where
         if plan.force_empty {
             return Ok(0);
         }
-        self.fetch_count::<E>(self.renderer.render_count(&plan)?)
-            .await
+        self.fetch_count::<E>(self.render_count(&plan)?).await
     }
 
     pub async fn sum<E, T, K>(
@@ -280,7 +277,7 @@ where
             .field(field_id)
             .ok_or(SearchError::Render(RenderError::UnknownField(field_id.0)))?;
         let output_type = summary_output_type(AggregateFn::Sum, meta_field.value_type)?;
-        let rendered = self.renderer.render_sum(&plan, field_id)?;
+        let rendered = self.render_sum(&plan, field_id)?;
         let args = B::arguments(&rendered.binds)?;
         let row = timeout(
             self.effective_timeout::<E>(),

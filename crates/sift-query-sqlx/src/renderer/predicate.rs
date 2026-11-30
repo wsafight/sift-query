@@ -88,18 +88,13 @@ fn render_condition(
         Operator::NotEmpty => Ok(format!("({column} IS NOT NULL AND {column} <> '')")),
         Operator::AlwaysTrue => Ok("1 = 1".to_owned()),
         Operator::AlwaysFalse => Ok("1 = 0".to_owned()),
-        Operator::Custom(operator) => {
-            let mut rendered = operator.template().replace("{field}", column);
-            for (index, value) in condition.values.iter().enumerate() {
-                let mut placeholder = state.bind(value.clone());
-                if operator.types().is_some() {
-                    placeholder.push_str("::");
-                    placeholder.push_str(super::types::bind_type(value.value_type())?);
-                }
-                rendered = rendered.replace(&format!("{{{index}}}"), &placeholder);
-            }
-            Ok(rendered)
-        }
+        Operator::Custom(operator) => render_custom_template(
+            operator.template(),
+            column,
+            &condition.values,
+            operator.types().is_some(),
+            state,
+        ),
         Operator::StartWith | Operator::EndWith | Operator::Contain => {
             let ScalarValue::Text(value) = one()? else {
                 return Err(RenderError::InvalidCondition(format!(
@@ -160,6 +155,82 @@ fn render_condition(
             "operator is not supported by the PostgreSQL renderer".to_owned(),
         )),
     }
+}
+
+pub(crate) fn custom_placeholder_indices(template: &str) -> Result<Vec<usize>, RenderError> {
+    let mut indices = Vec::new();
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        let after_open = &rest[open + 1..];
+        let Some(close) = after_open.find('}') else {
+            break;
+        };
+        let token = &after_open[..close];
+        if let Some(nested_open) = token.find('{') {
+            rest = &after_open[nested_open..];
+            continue;
+        }
+        if !token.is_empty() && token.bytes().all(|byte| byte.is_ascii_digit()) {
+            let index = token.parse::<usize>().map_err(|_| {
+                RenderError::InvalidCondition(format!("invalid custom placeholder {{{token}}}"))
+            })?;
+            indices.push(index);
+        }
+        rest = &after_open[close + 1..];
+    }
+    Ok(indices)
+}
+
+fn render_custom_template(
+    template: &str,
+    column: &str,
+    values: &[ScalarValue],
+    cast_binds: bool,
+    state: &mut RenderState,
+) -> Result<String, RenderError> {
+    let mut output = String::with_capacity(template.len() + column.len());
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        output.push_str(&rest[..open]);
+        let after_open = &rest[open + 1..];
+        let Some(close) = after_open.find('}') else {
+            output.push_str(&rest[open..]);
+            rest = "";
+            break;
+        };
+        let token = &after_open[..close];
+        if let Some(nested_open) = token.find('{') {
+            output.push('{');
+            output.push_str(&token[..nested_open]);
+            rest = &after_open[nested_open..];
+            continue;
+        }
+        if token == "field" {
+            output.push_str(column);
+        } else if !token.is_empty() && token.bytes().all(|byte| byte.is_ascii_digit()) {
+            let index = token.parse::<usize>().map_err(|_| {
+                RenderError::InvalidCondition(format!("invalid custom placeholder {{{token}}}"))
+            })?;
+            let value = values.get(index).ok_or_else(|| {
+                RenderError::InvalidCondition(format!(
+                    "custom operator placeholder {{{index}}} out of range"
+                ))
+            })?;
+            let mut placeholder = state.bind(value.clone());
+            if cast_binds {
+                placeholder.push_str("::");
+                placeholder.push_str(super::types::bind_type(value.value_type())?);
+            }
+            output.push_str(&placeholder);
+        } else {
+            output.push('{');
+            output.push_str(token);
+            output.push('}');
+        }
+        rest = &after_open[close + 1..];
+    }
+    output.push_str(rest);
+    Ok(output)
 }
 
 pub(crate) fn like_pattern(input: &str, operator: Operator) -> String {

@@ -153,6 +153,9 @@ fn time_bucket_timezones_reject_sql_tokens_at_construction() {
         "UTC'; SELECT 1; --",
         "UTC--",
         "UTC/*",
+        "UTC\\",
+        "UTC\n",
+        "Asia Shanghai",
     ] {
         assert!(
             TimeBucketRequest::new(name, TimeBucketUnit::Hour, hostile).is_err(),
@@ -177,9 +180,9 @@ fn time_buckets_interpolate_only_the_validated_unit_and_timezone() {
             .render_bucket(&count_plan::<Typed>(""), &request)
             .unwrap();
         assert!(
-            rendered.sql.contains(&format!(
-                "date_trunc('{sql_name}', t.col AT TIME ZONE 'UTC')"
-            )),
+            rendered
+                .sql
+                .contains(&format!("date_trunc('{sql_name}', t.col AT TIME ZONE $2)")),
             "{}",
             rendered.sql
         );
@@ -190,11 +193,14 @@ fn time_buckets_interpolate_only_the_validated_unit_and_timezone() {
             "{}",
             rendered.sql
         );
-        // Only the null label is parameterized; the unit and timezone are
-        // server-validated literals.
+        // Both the null label and timezone are bound parameters; only the
+        // closed-enum time unit is rendered as a SQL literal.
         assert_eq!(
             rendered.binds,
-            vec![PgBindValue::Scalar(ScalarValue::Text("null".to_owned()))]
+            vec![
+                PgBindValue::Scalar(ScalarValue::Text("null".to_owned())),
+                PgBindValue::Scalar(ScalarValue::Text("UTC".to_owned())),
+            ]
         );
     }
 }

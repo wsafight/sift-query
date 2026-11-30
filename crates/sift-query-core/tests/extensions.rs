@@ -397,10 +397,11 @@ fn group_scope_stays_separate_from_client_or_and_has_limits() {
     assert_eq!(plan.server_group_predicate, *scope.predicate());
     assert!(GroupScope::<TestEntity>::new().build().is_err());
     assert!(
-        GroupScope::builder(ScopeLimits {
-            max_conditions: 0,
-            max_logical_values: 1
-        })
+        GroupScope::builder(
+            ScopeLimits::default()
+                .with_max_conditions(0)
+                .with_max_logical_values(1),
+        )
         .ge(field, 1)
         .build()
         .is_err()

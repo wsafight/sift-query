@@ -146,22 +146,21 @@ fn text_operators_reject_non_text_values() {
 }
 
 #[test]
-fn an_unknown_operator_is_reported() {
-    // `Empty` on a text field is a value-less operator the renderer does
-    // support; a custom operator with an unbound placeholder is not.
+fn a_custom_operator_with_missing_placeholder_value_is_reported() {
     let operator = sift_query_core::CustomOperator::new("mod", "mod({field}, {0})", 1).unwrap();
     let mut plan = plan("id=1");
     plan.row_predicate = PredicateArena::from_condition(Condition {
         field: FieldId(0),
         operator: Operator::Custom(operator),
-        // No values, so `{0}` stays unreplaced and the template is emitted
-        // as-is rather than silently dropped.
         values: Vec::new(),
         ignore_case: false,
         phase: sift_query_core::PredicatePhase::Row,
     });
-    let rendered = PgRenderer.render_list(&plan).unwrap();
-    assert!(rendered.sql.contains("mod(u.id, {0})"));
+    let error = PgRenderer.render_list(&plan).unwrap_err();
+    assert!(
+        matches!(error, RenderError::InvalidCondition(ref message) if message.contains("{0}")),
+        "{error:?}"
+    );
 }
 
 #[test]
@@ -270,5 +269,116 @@ fn window_ordering_lists_every_key_with_commas() {
             .contains("ORDER BY u.id ASC NULLS LAST, u.name DESC NULLS FIRST"),
         "{}",
         rendered.sql
+    );
+}
+
+#[test]
+fn custom_operator_repeated_and_reordered_placeholders_match_shape_cache() {
+    let cache = crate::QueryShapeCache::new(16).unwrap();
+
+    assert!(
+        sift_query_core::CustomOperator::new(
+            "nested_braces",
+            "({field} = '{{0}}' OR {field} = {0})",
+            1,
+        )
+        .is_err()
+    );
+
+    let repeated =
+        sift_query_core::CustomOperator::new("repeat_eq", "({field} = {0} OR {field} = {0})", 1)
+            .unwrap();
+    let mut first = plan("id=1");
+    first.row_predicate = PredicateArena::from_condition(Condition {
+        field: FieldId(0),
+        operator: Operator::Custom(repeated),
+        values: vec![ScalarValue::I64(11)],
+        ignore_case: false,
+        phase: sift_query_core::PredicatePhase::Row,
+    });
+    let (cold, hit_cold) = cache.render_list(&first).unwrap();
+    assert!(!hit_cold);
+    assert!(
+        cold.sql.contains("(u.id = $1 OR u.id = $2)"),
+        "{}",
+        cold.sql
+    );
+    assert_eq!(
+        cold.binds[..2],
+        [
+            PgBindValue::Scalar(ScalarValue::I64(11)),
+            PgBindValue::Scalar(ScalarValue::I64(11)),
+        ]
+    );
+
+    let mut second = plan("id=1");
+    second.row_predicate = PredicateArena::from_condition(Condition {
+        field: FieldId(0),
+        operator: Operator::Custom(repeated),
+        values: vec![ScalarValue::I64(22)],
+        ignore_case: false,
+        phase: sift_query_core::PredicatePhase::Row,
+    });
+    let (hot, hit_hot) = cache.render_list(&second).unwrap();
+    assert!(hit_hot);
+    assert_eq!(hot.sql, cold.sql);
+    assert_eq!(
+        hot.binds[..2],
+        [
+            PgBindValue::Scalar(ScalarValue::I64(22)),
+            PgBindValue::Scalar(ScalarValue::I64(22)),
+        ]
+    );
+
+    let reversed = sift_query_core::CustomOperator::new(
+        "rev_range",
+        "({field} >= {1} AND {field} <= {0} AND {field} <> {1})",
+        2,
+    )
+    .unwrap();
+    let mut rev_a = plan("id=1");
+    rev_a.row_predicate = PredicateArena::from_condition(Condition {
+        field: FieldId(0),
+        operator: Operator::Custom(reversed),
+        values: vec![ScalarValue::I64(100), ScalarValue::I64(10)],
+        ignore_case: false,
+        phase: sift_query_core::PredicatePhase::Row,
+    });
+    let (rev_cold, hit_a) = cache.render_list(&rev_a).unwrap();
+    assert!(!hit_a);
+    assert!(
+        rev_cold
+            .sql
+            .contains("(u.id >= $1 AND u.id <= $2 AND u.id <> $3)"),
+        "{}",
+        rev_cold.sql
+    );
+    assert_eq!(
+        rev_cold.binds[..3],
+        [
+            PgBindValue::Scalar(ScalarValue::I64(10)),
+            PgBindValue::Scalar(ScalarValue::I64(100)),
+            PgBindValue::Scalar(ScalarValue::I64(10)),
+        ]
+    );
+
+    let mut rev_b = plan("id=1");
+    rev_b.row_predicate = PredicateArena::from_condition(Condition {
+        field: FieldId(0),
+        operator: Operator::Custom(reversed),
+        values: vec![ScalarValue::I64(200), ScalarValue::I64(20)],
+        ignore_case: false,
+        phase: sift_query_core::PredicatePhase::Row,
+    });
+    let (rev_hot, hit_b) = cache.render_list(&rev_b).unwrap();
+    assert!(hit_b);
+    assert_eq!(rev_hot.sql, rev_cold.sql);
+    assert_eq!(
+        rev_hot.binds[..3],
+        [
+            PgBindValue::Scalar(ScalarValue::I64(20)),
+            PgBindValue::Scalar(ScalarValue::I64(200)),
+            PgBindValue::Scalar(ScalarValue::I64(20)),
+        ]
     );
 }

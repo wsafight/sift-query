@@ -999,8 +999,10 @@ PostgreSQL 还提供以下运维和分析入口：
 | --- | --- | --- |
 | `QueryLimits` | core | `QueryLimits::default().with_max_page_size(50)…` |
 | `ParamNames` | core | 同上 |
+| `ScopeLimits` | core | 同上 |
 | `ScanPolicy` | sqlx-common | 同上 |
 | `CsvExportPolicy` / `NdjsonExportPolicy` | sqlx-common | 同上 |
+| `SearchParamConfig` | sqlx-common | 同上 |
 | `PgExecutionPolicy` | sqlx | 同上 |
 | `MySqlExecutionPolicy` / `SqliteExecutionPolicy` | mysql / sqlite | facade 宏生成，同上（`with_timeout`） |
 

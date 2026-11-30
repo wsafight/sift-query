@@ -55,7 +55,7 @@ where
                 if plan.force_empty || plan.paging.size == 0 {
                     return Ok(self.bound_scan(Box::pin(futures_util::stream::empty()), policy));
                 }
-                let rendered = self.renderer.render_list(&plan)?;
+                let rendered = self.render_list(&plan)?;
                 let args = B::arguments(&rendered.binds)?;
                 let pool = self.pool.clone();
                 Ok(bound_scan_with(
@@ -129,7 +129,7 @@ where
                 if plan.force_empty || plan.paging.size == 0 {
                     return Ok(self.bound_scan(Box::pin(futures_util::stream::empty()), policy));
                 }
-                let rendered = self.renderer.render_list(&plan)?;
+                let rendered = self.render_list(&plan)?;
                 let args = B::arguments(&rendered.binds)?;
                 let pool = self.pool.clone();
                 let executor = self.clone();

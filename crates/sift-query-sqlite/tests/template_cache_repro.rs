@@ -82,3 +82,21 @@ async fn or_like_with_percent_is_consistent_across_cache_hits() {
     let second = ids(&search, &raw).await;
     assert_eq!(first, second, "cache hit changed OrLike results");
 }
+
+#[tokio::test]
+async fn instance_shape_cache_clears_and_stays_isolated() {
+    let first_exec = fixture().await;
+    let second_exec = fixture().await;
+    let raw = format!("name={}&name-op=nk", enc("%err%"));
+
+    let before = ids(&first_exec, &raw).await;
+    let other_before = ids(&second_exec, &raw).await;
+    assert_eq!(before, other_before);
+
+    first_exec.clear_shape_cache();
+
+    let after = ids(&first_exec, &raw).await;
+    let other_after = ids(&second_exec, &raw).await;
+    assert_eq!(before, after);
+    assert_eq!(other_before, other_after);
+}

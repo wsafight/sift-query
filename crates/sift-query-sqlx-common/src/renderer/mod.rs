@@ -18,7 +18,7 @@ use cursor::render_cursor;
 use predicate::render_arena;
 pub(crate) use predicate::{custom_placeholder_indices, like_pattern};
 
-use crate::template::{RenderRequest, render_cached};
+use crate::template::{RenderRequest, TemplateCache, render_cached, render_cached_in};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -86,6 +86,16 @@ impl Renderer {
         })
     }
 
+    pub(crate) fn render_list_cached<E: SearchEntity>(
+        &self,
+        cache: &TemplateCache,
+        plan: &QueryPlan<E>,
+    ) -> Result<RenderedQuery, RenderError> {
+        render_cached_in(cache, *self, plan, RenderRequest::List, || {
+            self.render_list_uncached(plan)
+        })
+    }
+
     fn render_list_uncached<E: SearchEntity>(
         &self,
         plan: &QueryPlan<E>,
@@ -133,6 +143,16 @@ impl Renderer {
         })
     }
 
+    pub(crate) fn render_count_cached<E: SearchEntity>(
+        &self,
+        cache: &TemplateCache,
+        plan: &QueryPlan<E>,
+    ) -> Result<RenderedQuery, RenderError> {
+        render_cached_in(cache, *self, plan, RenderRequest::Count, || {
+            self.render_count_uncached(plan)
+        })
+    }
+
     fn render_count_uncached<E: SearchEntity>(
         &self,
         plan: &QueryPlan<E>,
@@ -169,6 +189,17 @@ impl Renderer {
         options: Option<&SearchOptions<E>>,
     ) -> Result<RenderedQuery, RenderError> {
         render_cached(*self, plan, RenderRequest::Cluster(options), || {
+            self.render_cluster_uncached(plan, options)
+        })
+    }
+
+    pub(crate) fn render_cluster_cached<E: SearchEntity>(
+        &self,
+        cache: &TemplateCache,
+        plan: &QueryPlan<E>,
+        options: Option<&SearchOptions<E>>,
+    ) -> Result<RenderedQuery, RenderError> {
+        render_cached_in(cache, *self, plan, RenderRequest::Cluster(options), || {
             self.render_cluster_uncached(plan, options)
         })
     }

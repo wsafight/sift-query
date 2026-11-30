@@ -257,8 +257,15 @@ fn node_steps(
             | Operator::NotEmpty
             | Operator::AlwaysTrue
             | Operator::AlwaysFalse => {}
-            Operator::OrLike | Operator::Between | Operator::NotBetween | Operator::Custom(_) => {
+            Operator::OrLike | Operator::Between | Operator::NotBetween => {
                 for index in 0..condition.values.len() {
+                    output.push(BindStep::Value(source, id, index));
+                }
+            }
+            Operator::Custom(operator) => {
+                for index in
+                    crate::renderer::predicate::custom_placeholder_indices(operator.template())?
+                {
                     output.push(BindStep::Value(source, id, index));
                 }
             }

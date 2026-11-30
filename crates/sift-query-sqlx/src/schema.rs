@@ -71,11 +71,10 @@ impl PgSiftQuery {
             crate::execution::io::close_hard(connection).await;
             return Err(PgSearchError::Timeout(TimeoutStage::SchemaValidation));
         };
-        let _ = finish_statement(connection, result, TimeoutStage::SchemaValidation).await?;
-        let connection = self.acquire(deadline).await?;
-        let mut connection =
-            configure_statement_timeout(connection, deadline, TimeoutStage::SchemaValidation)
-                .await?;
+        if let Err(error) = result {
+            finish_statement::<()>(connection, Err(error), TimeoutStage::SchemaValidation).await?;
+            unreachable!()
+        }
         let described = timeout_at(
             deadline,
             (&mut *connection).describe(AssertSqlSafe(Arc::clone(&prepared.sql)).into_sql_str()),

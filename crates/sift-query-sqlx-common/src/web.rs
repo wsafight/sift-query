@@ -31,6 +31,7 @@ impl QueryParams {
 pub struct SearchParams(pub RawParams);
 
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct SearchParamConfig {
     pub limits: QueryLimits,
     pub body_timeout: Duration,
@@ -41,6 +42,24 @@ impl Default for SearchParamConfig {
         Self {
             limits: QueryLimits::default(),
             body_timeout: Duration::from_secs(5),
+        }
+    }
+}
+
+impl SearchParamConfig {
+    /// Builder-style setters keep the struct `#[non_exhaustive]` constructible:
+    /// chain them on `Self::default()` instead of using struct literal syntax,
+    /// which is unavailable outside the defining crate.
+    #[must_use]
+    pub fn with_limits(self, limits: QueryLimits) -> Self {
+        Self { limits, ..self }
+    }
+
+    #[must_use]
+    pub fn with_body_timeout(self, body_timeout: Duration) -> Self {
+        Self {
+            body_timeout,
+            ..self
         }
     }
 }
@@ -546,10 +565,9 @@ mod tests {
 
     #[tokio::test]
     async fn chunked_bodies_are_bounded_and_pending_readers_expire() {
-        let config = SearchParamConfig {
-            limits: QueryLimits::default().with_max_raw_query_bytes(3),
-            body_timeout: Duration::from_millis(5),
-        };
+        let config = SearchParamConfig::default()
+            .with_limits(QueryLimits::default().with_max_raw_query_bytes(3))
+            .with_body_timeout(Duration::from_millis(5));
         let chunks =
             futures_util::stream::iter([Ok::<_, ()>(b"id".as_slice()), Ok(b"=1".as_slice())]);
         assert_eq!(

@@ -73,7 +73,7 @@ uuid = [
     "sift-query-sqlite?/uuid",
 ]
 metrics = [
-    "sift-query-sqlx-common/metrics",
+    "sift-query-sqlx-common?/metrics",
     "sift-query-sqlx?/metrics",
     "sift-query-mysql?/metrics",
     "sift-query-sqlite?/metrics",

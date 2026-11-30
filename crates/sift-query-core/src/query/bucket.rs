@@ -42,10 +42,11 @@ impl<E: SearchEntity> TimeBucketRequest<E> {
             return Err(ParamError::UnknownField(format!("#{}", field.id().0)));
         }
         if timezone.is_empty()
-            || timezone.contains('\'')
-            || timezone.contains(';')
+            || timezone.len() > 64
             || timezone.contains("--")
-            || timezone.contains("/*")
+            || !timezone.bytes().all(|byte| {
+                byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'_' | b'-' | b'+' | b':')
+            })
         {
             return Err(ParamError::InvalidValue {
                 field: "timezone".to_owned(),

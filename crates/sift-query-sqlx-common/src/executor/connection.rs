@@ -43,7 +43,7 @@ where
         if plan.force_empty || plan.paging.size == 0 {
             return Ok(Vec::new());
         }
-        self.fetch_typed(self.renderer.render_list(&plan)?).await
+        self.fetch_typed(self.render_list(&plan)?).await
     }
 
     pub async fn search_on<E>(
@@ -93,9 +93,9 @@ where
             return Ok(Page::empty());
         }
         let list = (plan.paging.size > 0)
-            .then(|| self.renderer.render_list(&plan))
+            .then(|| self.render_list(&plan))
             .transpose()?;
-        let cluster = self.renderer.render_cluster(&plan, options)?;
+        let cluster = self.render_cluster(&plan, options)?;
         let deadline = self.deadline::<E>();
         let data = match list {
             Some(rendered) => {
@@ -184,9 +184,9 @@ where
             return Ok(Page::empty());
         }
         let list = (plan.paging.size > 0)
-            .then(|| self.renderer.render_list(&plan))
+            .then(|| self.render_list(&plan))
             .transpose()?;
-        let cluster = self.renderer.render_cluster(&plan, options)?;
+        let cluster = self.render_cluster(&plan, options)?;
         let deadline = self.deadline::<E>();
         let mut data = match list {
             Some(rendered) => {

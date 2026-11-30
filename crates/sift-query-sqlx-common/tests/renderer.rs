@@ -525,5 +525,58 @@ fn custom_operator_binds_positional_placeholders_in_template_order() {
             renderer.render_list(&plan),
             Err(RenderError::InvalidCondition(_))
         ));
+
+        // Malformed nested braces are rejected at operator construction time.
+        assert!(
+            CustomOperator::new("nested_braces", "({field} = '{{0}}' OR {field} = {0})", 1)
+                .is_err()
+        );
+
+        // Repeated and reversed placeholders stay consistent across cold renders and cache hits.
+        let combined = CustomOperator::new(
+            "rev_repeat",
+            "({field} >= {1} AND {field} <= {0} AND {field} <> {1})",
+            2,
+        )
+        .unwrap();
+        plan.row_predicate = PredicateArena::from_condition(Condition {
+            field: UserFields::ID.id(),
+            operator: Operator::Custom(combined),
+            values: vec![ScalarValue::I64(100), ScalarValue::I64(10)],
+            ignore_case: false,
+            phase: PredicatePhase::Row,
+        });
+        let cold = renderer.render_list(&plan).unwrap();
+        assert!(
+            cold.sql.contains("(u.id >= ? AND u.id <= ? AND u.id <> ?)"),
+            "{}",
+            cold.sql
+        );
+        assert_eq!(
+            cold.binds[..3],
+            [
+                ScalarValue::I64(10),
+                ScalarValue::I64(100),
+                ScalarValue::I64(10),
+            ]
+        );
+
+        plan.row_predicate = PredicateArena::from_condition(Condition {
+            field: UserFields::ID.id(),
+            operator: Operator::Custom(combined),
+            values: vec![ScalarValue::I64(200), ScalarValue::I64(20)],
+            ignore_case: false,
+            phase: PredicatePhase::Row,
+        });
+        let hot = renderer.render_list(&plan).unwrap();
+        assert_eq!(hot.sql, cold.sql);
+        assert_eq!(
+            hot.binds[..3],
+            [
+                ScalarValue::I64(20),
+                ScalarValue::I64(200),
+                ScalarValue::I64(20),
+            ]
+        );
     }
 }

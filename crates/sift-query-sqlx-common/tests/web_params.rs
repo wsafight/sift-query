@@ -243,3 +243,16 @@ fn public_error_diagnostic_unwraps_nested_param_errors() {
     assert_eq!(diagnostic.reason, "service_unavailable");
     assert!(diagnostic.field.is_none());
 }
+
+#[test]
+fn search_param_config_builders_override_individual_fields() {
+    use sift_query_sqlx_common::web::SearchParamConfig;
+    use std::time::Duration;
+
+    let limits = sift_query::QueryLimits::default().with_max_raw_query_bytes(128);
+    let config = SearchParamConfig::default()
+        .with_limits(limits.clone())
+        .with_body_timeout(Duration::from_millis(250));
+    assert_eq!(config.limits, limits);
+    assert_eq!(config.body_timeout, Duration::from_millis(250));
+}

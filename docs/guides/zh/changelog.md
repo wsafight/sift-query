@@ -1,5 +1,25 @@
 # 变更记录
 
+## Unreleased
+
+### 新增
+
+- **MySQL/MariaDB 故障矩阵**：新增 11 项集成测试，覆盖列表/聚合查询超时、扫描与导出预算截止时间、流中途取消与连接回收、类型化/Map 解码不匹配、小数摘要拒绝、缺表错误以及各类取消路径后的连接池存活，并接入 MySQL 8.4 与 MariaDB 11.4 CI。
+- **峰值内存画像**：在 `sift-query-sqlx` 中新增 `memory_profile` 基准测试，衡量预热后 parse/plan/render 循环、高基数模板缓存驱逐与分块 CSV 导出的常驻内存增长。
+- **`metrics` 指标观测**：在 `sift-query-sqlx-common` 中新增可选 `MetricsObserver`（各后端与伞包统一重导出），通过 `metrics` facade 导出受控标签的操作计数、慢查询计数、耗时直方图与返回行数。
+- **渲染器 Fuzz 目标**：新增 `render` fuzz 目标，在 MySQL 与 SQLite 方言下持续断言核心渲染不变量（用户输入永不内联到生成的 SQL）。
+- **便携后端实例级模板缓存**：`MySqlSiftQuery` 与 `SqliteSiftQuery` 改为各自持有独立的实例级有界模板缓存（容量 512），并提供 `clear_shape_cache()`。
+
+### 变更
+
+- **1.0 API 稳定性门禁**：完成公开枚举穷尽性审计，并为所有用户可构造的配置结构体（`QueryLimits`、`ParamNames`、`ScopeLimits`、`ScanPolicy`、`CsvExportPolicy`、`NdjsonExportPolicy`、`SearchParamConfig`、`PgExecutionPolicy`、`MySqlExecutionPolicy`、`SqliteExecutionPolicy`）统一添加 `#[non_exhaustive]` 与 `with_*` builder。
+- **Feature 纯加性**：伞包 `web` 导出面与 `metrics` feature 改为纯加性（`sift-query-sqlx-common?/metrics`），避免单独启用时隐式拉入无关后端依赖。
+
+### 修复
+
+- **SQL 渲染**：PostgreSQL 时间分桶时区改为参数化绑定（`AT TIME ZONE $N`）并收紧 `TimeBucketRequest` 为严格 ASCII 白名单；统一 PostgreSQL 与便携后端的 `Operator::Custom` 单遍占位符扫描与模板缓存绑定顺序。
+- **PostgreSQL 执行与诊断**：`PgSiftQuery::diagnose` 接入 `PartitionResolver`；`validate_schema` 与 `diagnose` 复用单条连接与单次超时配置；`PgSiftQuery::new` 统一从 `PgExecutionPolicy::default()` 派生默认值；`ParallelBestEffort` 在连接池 `max_connections < 2` 时自动降级为顺序执行。
+
 ## 0.2.0 — 2026-11-26
 
 ### 破坏性变更

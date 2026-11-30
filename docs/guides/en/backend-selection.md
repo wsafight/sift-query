@@ -30,6 +30,6 @@ The capability matrix describes the library contract; it does not install databa
 
 ## Validation boundaries
 
-Release validation includes PostgreSQL 17, MySQL 8.4, MariaDB 11.4 and SQLite. MySQL and MariaDB have independent service regression coverage and scan/export connection-reuse checks. Their full cancellation and output-failure matrix still requires additional work; deployment load and memory limits must be checked in the target environment.
+Release validation includes PostgreSQL 17, MySQL 8.4, MariaDB 11.4 and SQLite. MySQL and MariaDB have independent service regression coverage, scan/export connection-reuse checks, and a dedicated fault matrix covering timeouts, mid-flight stream cancellation, decode mismatches, and pool survival. Deployment load and memory limits should still be verified in the target environment.
 
 Read [Release and backend isolation](release.md) and [PostgreSQL capabilities](postgres.md) for details. Start locally with the [SQLite example](quick-start.md).

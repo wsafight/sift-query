@@ -8,7 +8,7 @@
 
 POST 携带非空 query 时返回 `400 conflicting_query_body`，不合并来源；其他 media type 或非 UTF-8 charset 返回 `415 unsupported_query_media_type`。读取 body 按实际累计字节检查，不信任 Content-Length；默认上限与 `QueryLimits.max_raw_query_bytes` 相同，为 64 KiB，默认读取 deadline 为 5 秒。超限返回 `413 query_body_too_large`，超时返回 `408 query_body_timeout`。
 
-`SearchParamConfig { limits, body_timeout }` 可以安装为 axum `Extension`、actix 原始 app data、poem endpoint data。应用应复制其实际 query policy 的 limits，避免 extractor 与 parser 使用不同预算。query parser 的 `QueryTooLong` 映射为 `413 query_too_long`；POST 不提高查询预算，超限时必须减少参数。
+通过 `SearchParamConfig::default().with_limits(...).with_body_timeout(...)` 构造的配置可以安装为 axum `Extension`、actix 原始 app data、poem endpoint data。应用应复制其实际 query policy 的 limits，避免 extractor 与 parser 使用不同预算。query parser 的 `QueryTooLong` 映射为 `413 query_too_long`；POST 不提高查询预算，超限时必须减少参数。
 
 ```rust,ignore
 // axum：SearchParams 是消费 body 的 extractor，应放在 handler 参数最后。
@@ -51,7 +51,7 @@ nginx 的请求行必须放进单个 header buffer；典型配置为 4 KiB/8 KiB
 
 实例及其 clone 共享有界 LRU；查询渲染和重建 binds 均在锁外执行。LRU 使用安全索引链表，查找、提升和淘汰均为平均 O(1)，不在淘汰时扫描所有条目。已处于最近使用位置的模板命中使用并发读锁，其他命中用写锁提升，保持准确淘汰顺序。默认容量仍为 0，上限仍为 16384；重复查询形状较多时可从 256 开始评估，低命中率工作负载保留关闭选项。
 
-`QueryShapeCache::render_list/render_cluster/render_sum/render_window_list` 返回 `(RenderedPgQuery, hit)`，可直接用于 renderer 基准；原有 `intern` 继续提供渲染后 SQL 分配复用，并与模板条目共用容量和统计。
+`QueryShapeCache::render_list/render_cluster/render_sum/render_window_list` 返回 `(RenderedPgQuery, hit)`，可直接用于 renderer 基准；原有 `intern` 继续提供渲染后 SQL 分配复用，并与模板条目共用容量和统计。便携后端（`MySqlSiftQuery`、`SqliteSiftQuery`）同样各自持有独立的实例级有界模板缓存（容量 512），并提供 `clear_shape_cache()` 清理接口，避免跨实例互相驱逐。
 
 ## 减少重复工作与验证
 

@@ -12,7 +12,7 @@ The TypeScript client can choose GET for short encoded queries and POST for long
 
 The cache stores SQL templates and binding instructions, not values or query results. Every hit revalidates current input and rebuilds binds from the current plan. Partition resolution and SQL interceptors still run per request.
 
-PostgreSQL cache capacity defaults to zero, with an explicit bound of 16,384 when enabled. Cache statistics and clearing support observation. Portable backends also use bounded templates. Compare warm hits, cold requests and high-cardinality churn before selecting capacity.
+PostgreSQL cache capacity defaults to zero, with an explicit bound of 16,384 when enabled. Cache statistics and clearing support observation. Portable executors (`MySqlSiftQuery`, `SqliteSiftQuery`) each own an isolated bounded template cache (capacity 512) with `clear_shape_cache()`. Compare warm hits, cold requests and high-cardinality churn before selecting capacity.
 
 ## Performance interpretation
 

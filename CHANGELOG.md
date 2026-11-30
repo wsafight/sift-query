@@ -8,6 +8,17 @@
 - **Peak memory profile**: `memory_profile` bench in `sift-query-sqlx` measures resident-set growth for parse/plan/render loops, high-cardinality template-cache eviction, and batched CSV export after warmup. Integrated into `scripts/collect-performance-baseline.sh` and documented in the performance guide.
 - **`metrics` feature**: opt-in `MetricsObserver` in `sift-query-sqlx-common` (re-exported by all backends and the umbrella crate) exports `sift_query_operations_total`, `sift_query_slow_operations_total`, `sift_query_duration_seconds`, and `sift_query_rows_returned` through the `metrics` facade with bounded `entity`/`operation`/`outcome` labels. Compatible with Prometheus, OpenTelemetry, and StatsD recorders.
 - **Renderer fuzz target**: new `render` fuzz target asserts the central renderer invariant (user values never inlined into generated SQL) across MySQL and SQLite dialects; added to the scheduled fuzz matrix.
+- **Portable instance-owned template cache**: `MySqlSiftQuery` and `SqliteSiftQuery` (`PortableExecutor`) now each own an isolated bounded SQL template cache (capacity 512) with `clear_shape_cache()`, preventing cross-instance eviction.
+
+### Changed
+
+- **1.0-gate API stability**: completed public enum exhaustiveness audit and marked user-constructible configuration structs (`QueryLimits`, `ParamNames`, `ScopeLimits`, `ScanPolicy`, `CsvExportPolicy`, `NdjsonExportPolicy`, `SearchParamConfig`, `PgExecutionPolicy`, `MySqlExecutionPolicy`, `SqliteExecutionPolicy`) as `#[non_exhaustive]` with `with_*` builder setters.
+- **Feature additivity**: made the umbrella `web` surface and `metrics` feature strictly additive (`sift-query-sqlx-common?/metrics`), so enabling `metrics` alone does not pull in `sqlx-common`.
+
+### Fixed
+
+- **SQL rendering**: parameterized PostgreSQL time-bucket timezones (`AT TIME ZONE $N`) with a strict ASCII allowlist in `TimeBucketRequest`, and unified single-pass `Operator::Custom` placeholder scanning and template-cache bind ordering across PostgreSQL and portable backends.
+- **PostgreSQL execution & diagnostics**: resolved configured partitions in `PgSiftQuery::diagnose`, reused a single connection/timeout setup across `validate_schema` and `diagnose`, derived `PgSiftQuery::new` defaults from `PgExecutionPolicy::default()`, and made `ParallelBestEffort` fall back to `SequentialBestEffort` when `max_connections < 2`.
 
 ## 0.2.0 — 2026-11-26
 

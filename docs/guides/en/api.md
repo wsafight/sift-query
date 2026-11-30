@@ -35,4 +35,4 @@ Check [backend selection](backend-selection.md) for native and PostgreSQL-specif
 
 ## Configuration and errors
 
-`QueryPolicy` configures parsing and planning budgets, codecs and registered operators. Backend execution policy controls timeouts, strategies and template cache capacity. Parsing, planning, database, budget and cancellation errors remain distinguishable. Do not expose private SQL or bind data through public HTTP errors.
+`QueryPolicy` configures parsing and planning budgets, codecs and registered operators. User-constructible configuration structs (`QueryLimits`, `ParamNames`, `ScopeLimits`, `ScanPolicy`, `CsvExportPolicy`, `NdjsonExportPolicy`, `SearchParamConfig`, and backend `*ExecutionPolicy` types) are `#[non_exhaustive]` and built via `Type::default().with_*()` setters. Backend execution policy controls timeouts, strategies (with `ParallelBestEffort` automatically falling back to sequential when a pool has fewer than two connections), and template cache capacity. Parsing, planning, database, budget and cancellation errors remain distinguishable. Do not expose private SQL or bind data through public HTTP errors.

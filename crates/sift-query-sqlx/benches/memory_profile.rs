@@ -116,7 +116,7 @@ fn peak_rss_bytes() -> u64 {
                 }
             }
         }
-        return 0;
+        0
     }
     #[cfg(not(target_os = "linux"))]
     {

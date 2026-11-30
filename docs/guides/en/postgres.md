@@ -29,6 +29,6 @@ Similarity sorting uses server-declared expressions and corresponding filter inp
 
 ## Schema, plans and deployment
 
-Use `validate_schema::<E>()` for startup/CI result-column validation. `diagnose` obtains `EXPLAIN (FORMAT JSON)` for authorized queries and conservative index suggestions; it does not execute EXPLAIN ANALYZE or create indexes. Facets and buckets use declared fields and query budgets.
+Use `validate_schema::<E>()` for startup/CI result-column validation. `diagnose` obtains `EXPLAIN (FORMAT JSON)` for authorized queries and conservative index suggestions; it does not execute EXPLAIN ANALYZE or create indexes. For large tables, `CountStrategy::Planned` returns planner `Plan Rows` without running `COUNT(*)`, and `CountStrategy::Estimated { threshold }` runs exact `COUNT(*)` only when the planner estimate is at or below `threshold`. Facets and buckets use declared fields and query budgets, and `TimeBucketRequest::with_fill_missing(start, end)` fills zero-count time gaps (under `chrono`, capped at 1,000 buckets).
 
 Tables, constraints, indexes, database extensions, roles and RLS policies belong to application migrations. Ordinary queries do not automatically probe capabilities or start transactions. Native feature flags cannot substitute for deployment checks.

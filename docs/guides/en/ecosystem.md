@@ -6,11 +6,13 @@ This English guide summarizes the [complete Chinese contract](../../13-ECOSYSTEM
 
 Enable `metadata` and call `metadata::describe::<E>(&policy)` for public field names, value types, operators, limits and fingerprints. The description excludes table names, column expressions, aliases and fixed SQL predicates.
 
-`metadata::openapi::<E>(&policy)` creates OpenAPI 3.1 parameter/request-body fragments for an application to include in its own paths. It does not discover database schemas or serve a complete OpenAPI service. Metadata and RSQL are available without a database driver.
+`metadata::openapi::<E>(&policy)` creates OpenAPI 3.1 parameter/request-body fragments for an application to include in its own paths. Enable `utoipa` to use `metadata::utoipa_parameters`, `metadata::utoipa_request_body`, and `metadata::apply_to_operation` directly with `utoipa` Swagger/OpenAPI builders. It does not discover database schemas or serve a complete OpenAPI service. Metadata, RSQL, AIP-160, and `utoipa` are available without a database driver.
 
-## Bounded RSQL
+## Bounded RSQL and Google AIP-160
 
-Enable `rsql` to parse a bounded subset into the same `UserQuery<E>`. Supported comparisons include `==`, `!=`, `=gt=`, `=ge=`, `=lt=`, `=le=`, `=in=` and `=out=`. Semicolons mean AND, commas mean OR, and parentheses change grouping.
+Enable `rsql` to parse a bounded RSQL subset into the same `UserQuery<E>`. Supported comparisons include `==`, `!=`, `=gt=`, `=ge=`, `=lt=`, `=le=`, `=in=` and `=out=`. Semicolons mean AND, commas mean OR, and parentheses change grouping.
+
+Enable `aip160` and call `sift_query::aip160::parse::<E>(input, &policy)` to parse a bounded Google AIP-160 filter subset (`=`, `!=`, `<`, `<=`, `>`, `>=`, `:`, `AND`/implicit conjunction, `OR`, `NOT`/`-`, grouping, and quoted literals) validated through `ParamParser`.
 
 Fields, operators, codecs, expression depth and phase rules remain governed by the existing query policy. Unsupported operations, wildcards, empty lists and invalid fields are errors. This is not a full OData service.
 
@@ -20,9 +22,9 @@ Enable `rls`, declare allowed setting keys and roles with `RlsConfig`, and const
 
 RLS adds intentional transaction cost and does not replace `ServerScope`. Application migrations own tables, RLS policies, roles and grants. Use a role constrained by RLS, rather than a superuser or BYPASSRLS role.
 
-## Generated TypeScript clients
+## TypeScript client, generator & frontend adapters
 
-`clients/generate-client.mjs` turns a describe document into a typed TypeScript client next to the `sift-query.ts` runtime: per-field value and operator types, a metadata-checked builder subclass, and a startup fingerprint drift check. See [clients/README.md](../../../clients/README.md) for the generation and drift workflow.
+`@sift-query/client` (`clients/`) ships the `sift-query.ts` runtime, the `sift-query-gen` CLI (`clients/generate-client.mjs`) that turns a describe document into a typed TypeScript client with per-field value/operator types and startup fingerprint drift checks, and zero-dependency adapters for **TanStack Table** (`clients/tanstack-table.ts`) and **Refine** (`clients/refine.ts`). See [clients/README.md](../../../clients/README.md) for usage and the drift workflow.
 
 ## Streams and caller-owned transactions
 

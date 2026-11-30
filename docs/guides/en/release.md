@@ -4,7 +4,7 @@ This English guide summarizes the [complete Chinese contract](../../11-RELEASE-A
 
 ## Published release
 
-All eight workspace library crates are published at 0.2.0 on [crates.io](https://crates.io/crates/sift-query), tagged [v0.2.0](https://github.com/wsafight/sift-query/releases/tag/v0.2.0). Rust 1.95.0+ (MSRV) and SQLx 0.9 are required.
+All eight workspace library crates are published at 0.4.0 on [crates.io](https://crates.io/crates/sift-query), tagged [v0.4.0](https://github.com/wsafight/sift-query/releases/tag/v0.4.0). Rust 1.95.0+ (MSRV) and SQLx 0.9 are required.
 
 The API is pre-1.0. Minor 0.x versions may include documented API changes; patch releases preserve compatibility. Protocol/cursor changes need migration notes, and MSRV changes belong in minor-release notes.
 

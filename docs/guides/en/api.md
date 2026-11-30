@@ -27,12 +27,14 @@ Use the [complete SQLite quick start](quick-start.md) as a runnable declaration.
 | Page with summaries | `search_with`, `search_map_with` |
 | Rows without count | `search_list` |
 | Count only | `count` |
-| Cursor page without count | `search_cursor`, `search_map_cursor` |
+| Cursor page without count (bidirectional, filter-bound) | `search_cursor`, `search_map_cursor` |
+| Facets (incl. disjunctive) & numeric buckets | `facets`, `numeric_buckets` |
+| Bounded two-query relation preloading | `RelationEnricher` |
 | Caller-owned connection | `search_on`, `search_map_on` |
 | Bounded map scan | `scan_map_stream` |
 
-Check [backend selection](backend-selection.md) for native and PostgreSQL-specific APIs, including static projections, schema validation, facets and diagnostics. The generated [docs.rs API](https://docs.rs/sift-query) is the reference for exact signatures and feature gates.
+Check [backend selection](backend-selection.md) for native and PostgreSQL-specific APIs, including static projections, schema validation, time-bucket gap filling (`TimeBucketRequest::with_fill_missing`), and diagnostics. The generated [docs.rs API](https://docs.rs/sift-query) is the reference for exact signatures and feature gates.
 
 ## Configuration and errors
 
-`QueryPolicy` configures parsing and planning budgets, codecs, signed cursor key rotation (`CursorCodec::with_keys` / `with_fallback_key`), and registered operators. User-constructible configuration structs (`QueryLimits`, `ParamNames`, `ScopeLimits`, `ScanPolicy`, `CsvExportPolicy`, `NdjsonExportPolicy`, `SearchParamConfig`, and backend `*ExecutionPolicy` types) are `#[non_exhaustive]` and built via `Type::default().with_*()` setters. Backend execution policy controls timeouts, PostgreSQL `StatementTimeoutMode` (`PerQuery` or `PoolDefault`), execution strategies (with `ParallelBestEffort` automatically falling back to sequential when a pool has fewer than two connections), window count (`CountStrategy::WindowWhenPossible` on PostgreSQL, `with_window_count(true)` on MySQL/SQLite), and template cache capacity. Parsing, planning, database, budget and cancellation errors remain distinguishable. Do not expose private SQL or bind data through public HTTP errors.
+`QueryPolicy` configures parsing and planning budgets, codecs, signed cursor key rotation (`CursorCodec::with_keys` / `with_fallback_key`) with v2 filter-fingerprint binding (`CursorCodec::encode_with_options` / `decode_with_filter`), and registered operators. User-constructible configuration structs (`QueryLimits`, `ParamNames`, `ScopeLimits`, `ScanPolicy`, `CsvExportPolicy`, `NdjsonExportPolicy`, `SearchParamConfig`, and backend `*ExecutionPolicy` types) are `#[non_exhaustive]` and built via `Type::default().with_*()` setters. Backend execution policy controls timeouts, PostgreSQL `StatementTimeoutMode` (`PerQuery` or `PoolDefault`), execution strategies (with `ParallelBestEffort` automatically falling back to sequential when a pool has fewer than two connections), count strategies (`CountStrategy::Exact`, `WindowWhenPossible`, `Planned`, `Estimated { threshold }` on PostgreSQL; `with_window_count(true)` on MySQL/SQLite), and template cache capacity. Parsing, planning, database, budget and cancellation errors remain distinguishable. Do not expose private SQL or bind data through public HTTP errors.

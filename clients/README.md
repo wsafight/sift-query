@@ -28,8 +28,23 @@ and exports:
 
 The builder validates operators, selectability, and budgets on the client
 before a request is ever sent, then emits exactly the `RawParams` wire
-protocol, so GET/POST transport selection in `sift-query.ts` applies
+protocol (including `whereMany()` for multi-value operators such as `bt` and
+`il`/`ni`), so GET/POST transport selection in `sift-query.ts` applies
 unchanged.
+
+## Package exports & frontend adapters
+
+`clients/package.json` exposes `@sift-query/client` with the `sift-query-gen`
+CLI binary and zero-dependency frontend adapters:
+
+- `@sift-query/client` (`sift-query.ts`): `QueryBuilder`, `encodeRawParams`,
+  and GET/POST transport helpers.
+- `@sift-query/client/tanstack-table` (`tanstack-table.ts`):
+  `tanstackToSiftQuery` converts TanStack Table column filters, sorting, and
+  0-based pagination into a `QueryBuilder`.
+- `@sift-query/client/refine` (`refine.ts`): `refineToSiftQuery` and
+  `createRefineDataProvider` adapt Refine `CrudFilters`, `CrudSorting`, and
+  pagination modes to SiftQuery endpoints.
 
 ## Fixture regeneration
 
@@ -45,7 +60,7 @@ SIFT_WRITE_DESCRIBE_FIXTURE=1 cargo test -p sift-query-core --features metadata 
 ## Verifying
 
 ```bash
-node --test sift-query.test.ts generate-client.test.mjs
+node --test sift-query.test.ts generate-client.test.mjs adapters.test.ts
 ```
 
 The generator test compiles and executes a freshly generated client against

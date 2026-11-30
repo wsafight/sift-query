@@ -30,7 +30,7 @@ name=A&name-op=sw&onlySelect=id,name&size=10
 
 ## 是否需要总数
 
-普通 `search` 返回结果和总数。只需要行时可选 `search_list`。`search_cursor`、`search_map_cursor` 提供无需 COUNT 的 keyset 分页；配置签名后，用返回的 token 获取下一页。适合连续翻页，不用于任意跳转到某个页码。
+普通 `search` 返回结果和总数。在 PostgreSQL 上，可通过 `CountStrategy::Planned`（直接读取计划器估算行数，不执行 `COUNT(*)`）或 `CountStrategy::Estimated { threshold }`（不超过阈值时精确计数，超过时返回估算值）避免大表全扫。只需要行时可选 `search_list`。`search_cursor`、`search_map_cursor` 提供无需 `COUNT` 的双向（`next_cursor` / `prev_cursor`）、绑定过滤条件的 keyset 分页；配置签名后，用返回的 token 连续翻页，不用于任意跳转到某个页码。
 
 ## 显式扩展实体能力
 
@@ -59,7 +59,7 @@ struct UserOrder {
 
 客户端对关联后的读模型筛选、排序、分页，方式与单表实体完全一致。JOIN 结构、表名、列名始终由服务端拥有，请求无法影响。
 
-**一对多扇出（fan-out）。** 当 JOIN 放大行数（一个用户、多个订单）时，行、`COUNT` 和分页都作用于*连接后的行集*——上例中两个用户会报告三行。如果需要按用户分页，应直接查询用户实体并对订单使用服务端声明的 `EXISTS`/`NOT EXISTS` 谓词，或改用分组实体建模。除非确认去重投影语义符合需求，否则不要用 `DISTINCT` 掩盖扇出。
+**一对多扇出（fan-out）。** 当 JOIN 放大行数（一个用户、多个订单）时，行、`COUNT` 和分页都作用于*连接后的行集*——上例中两个用户会报告三行。如果需要按用户分页，应直接查询用户实体并对订单使用服务端声明的 `EXISTS`/`NOT EXISTS` 谓词，或通过 `RelationEnricher`（`BelongsTo` / `HasMany { max_items_per_key }`）进行有界双查询关联预加载，抑或改用分组实体建模。除非确认去重投影语义符合需求，否则不要用 `DISTINCT` 掩盖扇出。
 
 ## 声明计算列
 

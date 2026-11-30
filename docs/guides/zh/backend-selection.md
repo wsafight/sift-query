@@ -18,11 +18,13 @@ SiftQuery 支持 PostgreSQL、MySQL/MariaDB 和 SQLite。公共查询模型不�
 | --- | --- | --- | --- |
 | 严格参数、字段/运算符白名单、Scope | 支持 | 支持 | 支持 |
 | Typed / Map 查询、count、summaries | 支持 | 支持 | 支持 |
-| 签名 keyset cursor、scan、CSV | 支持 | 支持 | 支持 |
+| 双向、绑定过滤条件的签名 keyset cursor、scan、CSV/NDJSON | 支持 | 支持 | 支持 |
 | 调用方连接 / 事务入口 | 支持 | 支持 | 支持 |
 | Codec、Label、观测、Web 参数适配 | 支持 | 支持 | 支持 |
 | `ScopeProvider` 授权入口 | 支持 | 支持 | 支持 |
-| Schema 校验与 Facet | PG API | — | — |
+| Facet（含互斥分面）与数值分桶 | 支持 | 支持 | 支持 |
+| 有界双查询关联预加载（`RelationEnricher`） | 支持 | 支持 | 支持 |
+| Schema 校验、EXPLAIN 诊断、计划器/估算计数 | PG API | — | — |
 | 原生 JSONB、数组/范围/网络、全文 | 可选 | — | — |
 | pg_trgm / ltree / PostGIS / RLS 上下文 | 可选 | — | — |
 

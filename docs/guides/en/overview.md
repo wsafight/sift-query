@@ -1,12 +1,12 @@
 # Overview
 
-SiftQuery is a typed, parameter-driven, read-only query library for Rust and SQLx. Version 0.2.0 is available on crates.io; its API is pre-1.0.
+SiftQuery is a typed, parameter-driven, read-only query library for Rust and SQLx. Version 0.4.0 is available on crates.io; its API is pre-1.0.
 
 ## The query pipeline
 
-Declare a `SearchEntity`, accept a raw query string or construct a typed query, and supply a trusted `ServerScope`. SiftQuery validates field names, operator capabilities, values, ordering and budgets before rendering parameterized SQL.
+Declare a `SearchEntity`, accept a raw query string (or bounded RSQL / Google AIP-160 filter) or construct a typed query, and supply a trusted `ServerScope`. SiftQuery validates field names, operator capabilities, values, ordering and budgets before rendering parameterized SQL.
 
-The query model supports nested conditions, typed rows, dynamic maps, summaries, signed cursors, bounded scans and CSV exports. SQL template caches retain query structure and rebuild binds from current values; they do not cache result data.
+The query model supports nested conditions, typed rows, dynamic maps, summaries, bidirectional filter-bound signed cursors, portable facets and numeric buckets, time-series bucket gap filling, bounded two-query relation preloading, bounded scans and CSV/NDJSON exports. SQL template caches retain query structure and rebuild binds from current values; they do not cache result data.
 
 ## Database support
 

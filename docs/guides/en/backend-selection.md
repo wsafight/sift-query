@@ -18,11 +18,13 @@ Disable default features and select the backend you need. MariaDB uses SQLx's My
 | --- | --- | --- | --- |
 | Strict params, field/operator allowlists, scopes | Yes | Yes | Yes |
 | Typed/map queries, count and summaries | Yes | Yes | Yes |
-| Signed keyset cursor, scan and CSV | Yes | Yes | Yes |
+| Signed bidirectional, filter-bound cursor, scan and CSV/NDJSON | Yes | Yes | Yes |
 | Caller-owned connections / transactions | Yes | Yes | Yes |
 | Codec, labels, observers, web parameter adapters | Yes | Yes | Yes |
 | `ScopeProvider` authorized entry points | Yes | Yes | Yes |
-| Schema validation and facets | PostgreSQL API | — | — |
+| Facets (including disjunctive) and numeric buckets | Yes | Yes | Yes |
+| Bounded two-query relation preloading (`RelationEnricher`) | Yes | Yes | Yes |
+| Schema validation, EXPLAIN diagnostics, planned/estimated count | PostgreSQL API | — | — |
 | Native JSONB, arrays/ranges/network, full text | Optional | — | — |
 | pg_trgm / ltree / PostGIS / RLS context | Optional | — | — |
 

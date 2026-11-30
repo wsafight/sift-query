@@ -15,8 +15,8 @@ SiftQuery 是面向 Rust 与 SQLx 的类型化、参数驱动只读查询库。�
 - **声明式边界**：通过 `#[derive(SearchEntity)]` 声明字段、运算符白名单、投影与稳定排序；非法参数在触及数据库前即被拒绝。
 - **服务端掌控权限**：由可信身份与授权上下文构造 `ServerScope`（或实现 `ScopeProvider`）。客户端过滤条件无法绕过服务端 Scope，也不能注入原始 SQL、表名或列名。
 - **三后端彻底隔离**：PostgreSQL、MySQL/MariaDB、SQLite 位于独立 crate 与 Cargo feature 中；`sift-query-core` 不依赖 `sqlx`，启用某一后端不会拉入其他数据库驱动。
-- **生产级查询流水线**：类型化结果与动态 `RowMap`、`SUM`/`AVG`/`MIN`/`MAX` 汇总、签名 keyset cursor（支持带/不带 `COUNT`）、有界扫描与 CSV/NDJSON 导出、字段级访问策略、服务端声明的 `EXISTS`/`NOT EXISTS`、Facet、时间/数值分桶、Web 提取器（`axum`/`actix-web`/`poem`）、Codec、Label 增强、观测与 `metrics` 指标，以及按当前请求重新绑定值的有界 SQL 模板缓存。
-- **可选 PostgreSQL 能力**：按需启用全文检索、JSONB、原生数组/范围/网络类型、`pg_trgm`、`ltree`、PostGIS、基于 `EXPLAIN` 的 `validate_schema::<E>()`、查询诊断、安全元数据/OpenAPI 片段、有界 RSQL 子集与事务内 RLS。
+- **生产级查询流水线**：类型化结果与动态 `RowMap`、`SUM`/`AVG`/`MIN`/`MAX` 汇总、双向绑定过滤条件的签名 keyset cursor（支持零停机密钥轮换）、有界扫描与 CSV/NDJSON 导出、字段级访问策略、服务端声明的 `EXISTS`/`NOT EXISTS`、全三后端通用的 Facet（含互斥分面）与数值分桶、时间序列分桶缺口补零、有界双查询关联预加载（`RelationEnricher`）、Web 提取器（`axum`/`actix-web`/`poem`）、Codec、Label 增强、观测与 `metrics` 指标，以及按当前请求重新绑定值的有界 SQL 模板缓存。
+- **协议、OpenAPI 与 PostgreSQL 扩展能力**：按需启用有界 RSQL 与 Google AIP-160 过滤解析器、安全元数据与 `utoipa` OpenAPI 3.1 集成、`@sift-query/client` TypeScript 运行时/代码生成器（含 TanStack Table 与 Refine 适配器），以及 PostgreSQL 计划器/估算计数（`CountStrategy::Planned`/`Estimated`）、全文检索、JSONB、原生数组/范围/网络类型、`pg_trgm`、`ltree`、PostGIS、基于 `EXPLAIN` 的 `validate_schema::<E>()`、查询诊断与事务内 RLS。
 
 ## 安装
 

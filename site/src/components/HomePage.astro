@@ -110,20 +110,20 @@ const features = [
   {
     title: isZh ? '显式的生产合同' : 'An explicit production contract',
     body: isZh
-      ? 'Codec、Label、Web adapter 和观测扩展查询管线。PostgreSQL 另提供 Schema 校验、Facet 和可选原生能力。'
-      : 'Codecs, labels, web adapters and observers extend the query pipeline. PostgreSQL adds schema validation, facets and optional native capabilities.',
+      ? '三后端通用 Facet/数值分桶、双向绑定过滤条件的游标与关联预加载；支持 RSQL、AIP-160、utoipa 与 TanStack Table / Refine。'
+      : 'Cross-backend facets and buckets, bidirectional filter-bound cursors and relation preloading, plus RSQL, AIP-160, utoipa, TanStack Table and Refine.',
   },
 ];
 
 const modules = [
   {icon: ShieldCheck, title: isZh ? 'Scope + 字段访问' : 'Scope + field access', body: isZh ? '可信授权与字段访问边界' : 'Trusted authorization boundaries'},
-  {icon: Layers3, title: isZh ? '投影 + 聚合' : 'Projection + summaries', body: isZh ? '类型化行、Map 与汇总结果' : 'Typed rows, maps, SUM / AVG / MIN / MAX'},
-  {icon: RefreshCw, title: isZh ? '签名游标' : 'Signed cursors', body: isZh ? '稳定排序的 keyset 分页' : 'Stable keyset pagination'},
-  {icon: Box, title: isZh ? '扫描 + CSV' : 'Scan + CSV', body: isZh ? '有界流与导出预算' : 'Bounded streams and export budgets'},
-  {icon: Radio, title: isZh ? 'Web + TypeScript' : 'Web + TypeScript', body: isZh ? '框架适配、查询构建器与 RPC' : 'Adapters, query builder and RPC'},
-  {icon: FileCode2, title: isZh ? 'Codec + Label' : 'Codec + labels', body: isZh ? '类型化转换与结果增强' : 'Typed conversion and result enrichment'},
-  {icon: Gauge, title: isZh ? 'SQL 模板缓存' : 'Template cache', body: isZh ? '复用 SQL 形态，重新绑定当前值' : 'Reuse SQL shapes, bind current values'},
-  {icon: LockKeyhole, title: isZh ? 'PostgreSQL 扩展' : 'PostgreSQL extensions', body: isZh ? '按需启用全文、原生类型与 RLS' : 'Opt-in full text, native types and RLS'},
+  {icon: Layers3, title: isZh ? '聚合 + Facet 分桶' : 'Summaries + facets', body: isZh ? '汇总、互斥分面、数值与时间分桶' : 'SUM/AVG/MIN/MAX, disjunctive facets & buckets'},
+  {icon: RefreshCw, title: isZh ? '双向签名游标' : 'Bidirectional cursors', body: isZh ? '过滤指纹绑定与零停机密钥轮换' : 'Filter-bound keyset paging & key rotation'},
+  {icon: Box, title: isZh ? '扫描 + 关联预加载' : 'Scan + preloading', body: isZh ? '有界 CSV/NDJSON 流与双查询预加载' : 'Bounded CSV/NDJSON & RelationEnricher'},
+  {icon: Radio, title: isZh ? 'Web + 前端生态' : 'Web + TS ecosystem', body: isZh ? 'Axum/Actix/Poem、TanStack Table、Refine' : 'Axum/Actix/Poem, TanStack Table & Refine'},
+  {icon: FileCode2, title: isZh ? 'RSQL / AIP-160 / utoipa' : 'RSQL / AIP-160 / utoipa', body: isZh ? '有界过滤语法、安全元数据与 OpenAPI 3.1' : 'Bounded filter parsers & OpenAPI 3.1'},
+  {icon: Gauge, title: isZh ? '计划器计数 + 模板缓存' : 'Estimated count + cache', body: isZh ? 'PG 估算计数与按值重绑 SQL 模板缓存' : 'PG planned/estimated count & SQL shape cache'},
+  {icon: LockKeyhole, title: isZh ? 'PostgreSQL 扩展' : 'PostgreSQL extensions', body: isZh ? '按需启用全文、JSONB、原生类型与 RLS' : 'Opt-in full text, JSONB, native types & RLS'},
 ];
 
 const steps = [

@@ -30,7 +30,7 @@ Use `search_map` for a dynamic `RowMap` result. Typed `search` returns the compl
 
 ## Decide whether to count
 
-A normal `search` returns page data and total count. Use `search_list` when you only need rows. Cursor entry points such as `search_cursor` and `search_map_cursor` provide keyset paging without COUNT; configure cursor signing and use the returned token for the next request. They are suited to sequential navigation rather than arbitrary page-number jumps.
+A normal `search` returns page data and total count. On PostgreSQL, `CountStrategy::Planned` (planner estimate without `COUNT(*)`) and `CountStrategy::Estimated { threshold }` (exact `COUNT(*)` up to `threshold`, planner estimate above) avoid full scans on large tables. Use `search_list` when you only need rows. Cursor entry points such as `search_cursor` and `search_map_cursor` provide bidirectional (`next_cursor` / `prev_cursor`), filter-bound keyset paging without `COUNT`; configure cursor signing and use the returned token for sequential navigation rather than arbitrary page-number jumps.
 
 ## Extend the entity deliberately
 
@@ -59,7 +59,7 @@ struct UserOrder {
 
 Clients filter, sort, and paginate the joined read model exactly like a single-table entity. Keep the join server-owned: the request can never influence join structure, table names, or column names.
 
-**One-to-many fan-out.** When the join multiplies rows (one user, several orders), rows, `COUNT`, and pagination operate on the *joined* row set — the example above reports three rows for two users. If you need per-user pagination instead, either query the user entity directly and use a server-declared `EXISTS`/`NOT EXISTS` predicate on orders, or model the read side as a grouped entity. Do not paper over fan-out with `DISTINCT` unless the distinct projection semantics are what you actually want.
+**One-to-many fan-out.** When the join multiplies rows (one user, several orders), rows, `COUNT`, and pagination operate on the *joined* row set — the example above reports three rows for two users. If you need per-user pagination instead, either query the user entity directly with a server-declared `EXISTS`/`NOT EXISTS` predicate on orders, preload related rows in a bounded second query via `RelationEnricher` (`BelongsTo` / `HasMany { max_items_per_key }`), or model the read side as a grouped entity. Do not paper over fan-out with `DISTINCT` unless the distinct projection semantics are what you actually want.
 
 ## Declare computed columns
 

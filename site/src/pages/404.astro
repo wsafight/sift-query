@@ -7,6 +7,15 @@ import {pagesMeta} from '../i18n';
 import '../styles/home.css';
 ---
 <Base lang="en" title={pagesMeta.notFound.title.en} description={pagesMeta.notFound.description.en}>
+  <script is:inline define:vars={{base: import.meta.env.BASE_URL}}>
+    (() => {
+      const prefix = `${base}en`;
+      if (location.pathname === prefix || location.pathname.startsWith(`${prefix}/`)) {
+        const rest = location.pathname.slice(prefix.length).replace(/^\/+/, '');
+        location.replace(`${base}${rest}${location.search}${location.hash}`);
+      }
+    })();
+  </script>
   <main id="main-content" class="not-found">
     <div class="section-inner">
       <div class="not-found-card">

@@ -17,7 +17,7 @@ test('homepage uses the query model and three-backend content', async ({page}) =
   await expect(page.locator('#compiler')).toContainText('Describe the boundary');
   await expect(page.locator('#runtime')).toContainText('Useful for the first list');
   await expect(page.locator('.app-preview')).toBeVisible();
-  await expect(page.locator('.version-pill')).toContainText('v0.2.0');
+  await expect(page.locator('.version-pill')).toContainText('v0.3.0');
 
   // Interactive hero pipeline demo tabs
   await page.locator('[data-hero-demo] [data-demo-tab="scope"]').click();

@@ -15,7 +15,7 @@ mod types;
 mod window;
 
 use cursor::render_cursor;
-use predicate::render_arena;
+use predicate::render_arena_into;
 use types::{render_aggregate, supports_aggregate};
 
 #[derive(Debug, Clone, PartialEq)]

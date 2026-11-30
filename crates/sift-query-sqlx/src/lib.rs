@@ -26,7 +26,9 @@ pub use enrichment::{
     SqlInterceptor, TypedPageEnricher,
 };
 pub use error::{DecodeError, PgSearchError, RenderError, SchemaValidationError, TimeoutStage};
-pub use execution::strategy::{CountStrategy, ExecutionStrategy, SnapshotIsolation};
+pub use execution::strategy::{
+    CountStrategy, ExecutionStrategy, SnapshotIsolation, StatementTimeoutMode,
+};
 pub use execution::stream::{ScanFuture, ScanPolicy, SearchStream};
 pub use execution::{CursorPage, Page, PgExecutionPolicy, PgSiftQuery, RowMap, SummaryValue};
 pub use export::{

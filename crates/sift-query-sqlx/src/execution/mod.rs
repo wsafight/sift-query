@@ -16,7 +16,8 @@ use crate::cache::RenderRequest;
 use crate::execution::io::{fetch_cluster, fetch_maps, fetch_sum, fetch_typed, prepare};
 use crate::{
     CountStrategy, ExecutionStrategy, PartitionResolver, PgRenderer, PgSearchError, PgSumType,
-    RenderedPgQuery, ResultFilter, ShapeCacheStats, SqlInterceptor, TimeoutStage,
+    RenderedPgQuery, ResultFilter, ShapeCacheStats, SqlInterceptor, StatementTimeoutMode,
+    TimeoutStage,
 };
 
 mod aggregate;
@@ -39,6 +40,7 @@ pub struct PgExecutionPolicy {
     pub timeout: Duration,
     pub strategy: ExecutionStrategy,
     pub count_strategy: CountStrategy,
+    pub statement_timeout_mode: StatementTimeoutMode,
     pub max_parallel_queries: usize,
     /// Number of SQL templates retained by the optional shape cache. Zero disables it.
     pub shape_cache_capacity: usize,
@@ -50,6 +52,7 @@ impl Default for PgExecutionPolicy {
             timeout: Duration::from_secs(5),
             strategy: ExecutionStrategy::SequentialBestEffort,
             count_strategy: CountStrategy::Separate,
+            statement_timeout_mode: StatementTimeoutMode::PerQuery,
             max_parallel_queries: 16,
             shape_cache_capacity: 0,
         }
@@ -74,6 +77,14 @@ impl PgExecutionPolicy {
     pub fn with_count_strategy(self, count_strategy: CountStrategy) -> Self {
         Self {
             count_strategy,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_statement_timeout_mode(self, statement_timeout_mode: StatementTimeoutMode) -> Self {
+        Self {
+            statement_timeout_mode,
             ..self
         }
     }

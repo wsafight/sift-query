@@ -13,9 +13,10 @@ pub(crate) use template::RenderRequest;
 use template::{Template, TemplateKey};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[allow(clippy::large_enum_variant)]
 enum CacheKey {
     Rendered(QueryShapeId),
-    Template(Arc<TemplateKey>),
+    Template(TemplateKey),
 }
 
 #[derive(Debug, Clone)]
@@ -156,7 +157,7 @@ impl QueryShapeCache {
         if matches!(request, RenderRequest::Window) && !renderer.supports_window_count(plan) {
             return Err(RenderError::WrongTarget);
         }
-        let key = CacheKey::Template(Arc::new(TemplateKey::new(plan, request)?));
+        let key = CacheKey::Template(TemplateKey::new(plan, request)?);
         // Serve any cached template hit under a shared read lock to avoid
         // write-lock contention and duplicate hash lookups on mixed workloads.
         {

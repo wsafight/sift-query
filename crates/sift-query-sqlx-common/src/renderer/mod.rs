@@ -11,6 +11,7 @@ mod aggregate;
 mod cursor;
 mod predicate;
 mod sum;
+mod window;
 
 pub use aggregate::summary_output_type;
 use aggregate::{render_aggregate, supports_aggregate};

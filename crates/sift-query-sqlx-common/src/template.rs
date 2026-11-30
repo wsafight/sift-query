@@ -19,6 +19,7 @@ use crate::{Dialect, RenderError, RenderedQuery, Renderer};
 #[derive(Debug)]
 pub(super) enum RenderRequest<'a, E: SearchEntity> {
     List,
+    Window,
     Count,
     Cluster(Option<&'a SearchOptions<E>>),
     Sum(FieldId),
@@ -34,6 +35,7 @@ impl<E: SearchEntity> Clone for RenderRequest<'_, E> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Statement {
     List,
+    Window,
     Count,
     Cluster,
     Sum(FieldId),
@@ -48,6 +50,7 @@ fn build_template_key<E: SearchEntity>(
 ) -> Result<TemplateKey, RenderError> {
     let (statement, options) = match request {
         RenderRequest::List => (Statement::List, None),
+        RenderRequest::Window => (Statement::Window, None),
         RenderRequest::Count => (Statement::Count, None),
         RenderRequest::Cluster(options) => (Statement::Cluster, *options),
         RenderRequest::Sum(field) => (Statement::Sum(*field), None),
@@ -103,11 +106,13 @@ impl Template {
                 }
             }
         }
-        if matches!(request, RenderRequest::List) || plan.distinct || plan.meta.is_grouped() {
+        if !matches!(request, RenderRequest::Window)
+            && (matches!(request, RenderRequest::List) || plan.distinct || plan.meta.is_grouped())
+        {
             arena_steps(plan, Arena::ServerGroup, &mut steps)?;
             arena_steps(plan, Arena::UserGroup, &mut steps)?;
         }
-        if matches!(request, RenderRequest::List) {
+        if matches!(request, RenderRequest::List | RenderRequest::Window) {
             for order in &plan.order {
                 if E::condition_order(order.field).is_some() {
                     steps.push(BindStep::OrderInput(order.field));

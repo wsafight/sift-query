@@ -37,7 +37,8 @@ impl<'policy> ParamParser<'policy> {
             self.policy.validate_entity_names::<E>()?;
         }
         let mut controls = Controls::default();
-        let mut fields: IndexMap<ConditionKey<'_>, FieldAccumulator<'_>> = IndexMap::new();
+        let mut fields: IndexMap<ConditionKey<'_>, FieldAccumulator<'_>> =
+            IndexMap::with_capacity(raw.len().min(self.policy.limits().max_conditions + 1));
 
         for (key, value) in raw.entries() {
             if controls.capture(self.policy, key, value)? {
@@ -64,23 +65,20 @@ impl<'policy> ParamParser<'policy> {
             accumulator.capture(parsed.component, value, self.policy)?;
         }
 
-        let predicate = self.build_predicate::<E>(fields, controls.group_expr.as_deref())?;
-        let projection = parse_projection::<E>(
-            controls.only_select.as_deref(),
-            controls.select_exclude.as_deref(),
-        )?;
+        let predicate = self.build_predicate::<E>(fields, controls.group_expr)?;
+        let projection = parse_projection::<E>(controls.only_select, controls.select_exclude)?;
         let order = parse_order::<E>(
             self.policy,
-            controls.sort.as_deref(),
-            controls.order.as_deref(),
-            controls.order_by.as_deref(),
+            controls.sort,
+            controls.order,
+            controls.order_by,
         )?;
         let paging = parse_paging::<E>(
             self.policy,
-            controls.page.as_deref(),
-            controls.size.as_deref(),
-            controls.offset.as_deref(),
-            controls.cursor.as_deref(),
+            controls.page,
+            controls.size,
+            controls.offset,
+            controls.cursor,
             &order,
         );
         validate_order_bind_budget::<E>(&predicate, &order, self.policy.limits())?;
@@ -152,27 +150,31 @@ impl<'policy> ParamParser<'policy> {
         }
 
         let root = conditions_to_and(root_conditions);
-        let named = grouped_conditions
-            .into_iter()
-            .map(|(name, conditions)| (name, conditions_to_and(conditions)))
-            .collect::<BTreeMap<_, _>>();
+        let predicate = if grouped_conditions.is_empty() && group_expr.is_none() {
+            root
+        } else {
+            let named = grouped_conditions
+                .into_iter()
+                .map(|(name, conditions)| (name, conditions_to_and(conditions)))
+                .collect::<BTreeMap<_, _>>();
 
-        let grouped = match group_expr {
-            None => PredicateArena::try_all(named.into_values())?,
-            Some(expression) => {
-                if expression.len() > limits.max_group_expr_bytes {
-                    return Err(ParamError::TooComplex("gexpr length"));
+            let grouped = match group_expr {
+                None => PredicateArena::try_all(named.into_values())?,
+                Some(expression) => {
+                    if expression.len() > limits.max_group_expr_bytes {
+                        return Err(ParamError::TooComplex("gexpr length"));
+                    }
+                    parse_group_expression(
+                        expression,
+                        &named,
+                        limits.max_group_depth,
+                        limits.max_group_nodes,
+                    )?
                 }
-                parse_group_expression(
-                    expression,
-                    &named,
-                    limits.max_group_depth,
-                    limits.max_group_nodes,
-                )?
-            }
-        };
+            };
 
-        let predicate = PredicateArena::try_all([root, grouped])?;
+            PredicateArena::try_all([root, grouped])?
+        };
         crate::policy::budget::validate_predicate_budget(&predicate, limits)?;
         predicate.partition()?;
         Ok(predicate)
@@ -241,25 +243,25 @@ pub(crate) fn validate_entity_names<E: SearchEntity>(
 }
 
 #[derive(Debug, Clone, Default)]
-struct Controls {
-    page: Option<String>,
-    size: Option<String>,
-    offset: Option<String>,
-    cursor: Option<String>,
-    sort: Option<String>,
-    order: Option<String>,
-    order_by: Option<String>,
-    group_expr: Option<String>,
-    only_select: Option<String>,
-    select_exclude: Option<String>,
+struct Controls<'a> {
+    page: Option<&'a str>,
+    size: Option<&'a str>,
+    offset: Option<&'a str>,
+    cursor: Option<&'a str>,
+    sort: Option<&'a str>,
+    order: Option<&'a str>,
+    order_by: Option<&'a str>,
+    group_expr: Option<&'a str>,
+    only_select: Option<&'a str>,
+    select_exclude: Option<&'a str>,
 }
 
-impl Controls {
+impl<'a> Controls<'a> {
     fn capture(
         &mut self,
         policy: &QueryPolicy,
         key: &str,
-        value: &str,
+        value: &'a str,
     ) -> Result<bool, ParamError> {
         let names = policy.names();
         let target = if key == names.page {
@@ -291,7 +293,7 @@ impl Controls {
         if target.is_some() {
             return Err(ParamError::DuplicateParameter(key.to_owned()));
         }
-        *target = Some(value.to_owned());
+        *target = Some(value);
         Ok(true)
     }
 }

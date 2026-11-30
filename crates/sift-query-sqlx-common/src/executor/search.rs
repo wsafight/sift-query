@@ -184,6 +184,56 @@ where
         if plan.force_empty {
             return Ok(Page::empty());
         }
+        if self.window_count && options.is_none() && self.renderer.supports_window_count(&plan) {
+            let window = self
+                .renderer
+                .render_window_list_cached(&self.template_cache, &plan)?;
+            let mut conn = timeout_at(deadline, self.pool.acquire())
+                .await
+                .map_err(|_| SearchError::Timeout(TimeoutStage::PoolAcquire))??;
+            let args = B::arguments(&window.binds)?;
+            let rows = timeout_at(
+                deadline,
+                sqlx::query_with::<B::Database, _>(sqlx::AssertSqlSafe(window.sql), args)
+                    .fetch_all(&mut *conn),
+            )
+            .await
+            .map_err(|_| SearchError::Timeout(TimeoutStage::ListQuery))??;
+            if let Some(first) = rows.first() {
+                let total_count = B::count(first)?;
+                let data = rows
+                    .iter()
+                    .map(E::from_row)
+                    .collect::<Result<Vec<_>, _>>()?;
+                let next_cursor = if data.len() == plan.paging.size as usize {
+                    entity_cursor(&self.policy, &plan, data.last())?
+                } else {
+                    None
+                };
+                return Ok(Page {
+                    data,
+                    total_count,
+                    summaries: Vec::new(),
+                    next_cursor,
+                });
+            }
+            let cluster = self.render_cluster(&plan, None)?;
+            let cluster_args = B::arguments(&cluster.binds)?;
+            let row = timeout_at(
+                deadline,
+                sqlx::query_with::<B::Database, _>(sqlx::AssertSqlSafe(cluster.sql), cluster_args)
+                    .fetch_one(&mut *conn),
+            )
+            .await
+            .map_err(|_| SearchError::Timeout(TimeoutStage::ClusterQuery))??;
+            let total_count = B::count(&row)?;
+            return Ok(Page {
+                data: Vec::new(),
+                total_count,
+                summaries: Vec::new(),
+                next_cursor: None,
+            });
+        }
         let list = (plan.paging.size > 0)
             .then(|| self.render_list(&plan))
             .transpose()?;

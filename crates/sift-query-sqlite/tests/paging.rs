@@ -71,6 +71,38 @@ async fn offset_paging_walks_page_boundaries_without_overlap() {
 }
 
 #[tokio::test]
+async fn window_count_paging_returns_rows_and_total_in_one_query_and_falls_back_when_empty() {
+    let search = fixture().await.with_policy(
+        QueryPolicy::default(),
+        SqliteExecutionPolicy::default().with_window_count(true),
+    );
+    let mut collected = Vec::new();
+    for page_number in 1..=3 {
+        let query = search
+            .parse::<Event>(&RawParams::parse(&format!("page={page_number}&size=4")).unwrap())
+            .unwrap();
+        let page = search
+            .search(&query, &ServerScope::unrestricted())
+            .await
+            .unwrap();
+        assert_eq!(page.total_count, 10);
+        collected.extend(page.data.iter().map(|event| event.id));
+    }
+    assert_eq!(collected, (1..=10).collect::<Vec<_>>());
+
+    // A page past the end falls back to COUNT(*) and still preserves total_count.
+    let past_end = search
+        .parse::<Event>(&RawParams::parse("page=4&size=5").unwrap())
+        .unwrap();
+    let page = search
+        .search(&past_end, &ServerScope::unrestricted())
+        .await
+        .unwrap();
+    assert!(page.data.is_empty());
+    assert_eq!(page.total_count, 10);
+}
+
+#[tokio::test]
 async fn offset_parameter_skips_rows_within_a_page() {
     let search = fixture().await;
     let query = search

@@ -19,12 +19,16 @@ macro_rules! define_portable_facade {
         #[non_exhaustive]
         pub struct $policy {
             pub timeout: ::std::time::Duration,
+            /// Uses `COUNT(*) OVER()` to combine list and total-count into one
+            /// round-trip on eligible queries (MySQL 8.0+ / SQLite 3.25+).
+            pub window_count: bool,
         }
 
         impl Default for $policy {
             fn default() -> Self {
                 Self {
                     timeout: ::std::time::Duration::from_secs(5),
+                    window_count: false,
                 }
             }
         }
@@ -34,7 +38,15 @@ macro_rules! define_portable_facade {
             /// struct literal syntax, which `#[non_exhaustive]` reserves.
             #[must_use]
             pub fn with_timeout(self, timeout: ::std::time::Duration) -> Self {
-                Self { timeout }
+                Self { timeout, ..self }
+            }
+
+            #[must_use]
+            pub fn with_window_count(self, window_count: bool) -> Self {
+                Self {
+                    window_count,
+                    ..self
+                }
             }
         }
 
@@ -72,7 +84,10 @@ macro_rules! define_portable_facade {
                 policy: $crate::core::QueryPolicy,
                 execution: $policy,
             ) -> Self {
-                self.inner = self.inner.with_policy(policy, execution.timeout);
+                self.inner = self
+                    .inner
+                    .with_policy(policy, execution.timeout)
+                    .with_window_count(execution.window_count);
                 self
             }
 

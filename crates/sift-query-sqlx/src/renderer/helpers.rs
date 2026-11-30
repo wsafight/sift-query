@@ -6,7 +6,8 @@ use sift_query_core::{
 };
 
 use super::{
-    PgBindValue, QueryShapeId, RenderError, RenderedPgQuery, render_arena, render_cursor, types,
+    PgBindValue, QueryShapeId, RenderError, RenderedPgQuery, render_arena_into, render_cursor,
+    types,
 };
 
 pub(super) fn is_time_value_type(value_type: ValueType) -> bool {
@@ -75,9 +76,14 @@ impl RenderState {
         format!("${}", self.binds.len())
     }
 
-    pub(super) fn bind_array(&mut self, value: TypedList) -> String {
+    pub(super) fn write_bind(&mut self, value: ScalarValue, out: &mut String) {
+        self.binds.push(PgBindValue::Scalar(value));
+        write!(out, "${}", self.binds.len()).expect("writing to String cannot fail");
+    }
+
+    pub(super) fn write_bind_array(&mut self, value: TypedList, out: &mut String) {
         self.binds.push(PgBindValue::Array(value));
-        format!("${}", self.binds.len())
+        write!(out, "${}", self.binds.len()).expect("writing to String cannot fail");
     }
 
     pub(super) fn finish(self, sql: String, schema_fingerprint: u64) -> RenderedPgQuery {
@@ -135,12 +141,22 @@ pub(super) fn render_filters_excluding<E: SearchEntity>(
     include_cursor: bool,
     exclude_field: Option<FieldId>,
 ) -> Result<(), RenderError> {
-    let mut predicates = Vec::new();
+    let mut wrote = false;
+    let push_prefix = |sql: &mut String, wrote: &mut bool| {
+        if *wrote {
+            sql.push_str(" AND ");
+        } else {
+            sql.push_str(" WHERE ");
+            *wrote = true;
+        }
+    };
     if let Some(base) = plan.meta.base_where {
-        predicates.push(base.to_owned());
+        push_prefix(sql, &mut wrote);
+        sql.push_str(base);
     }
-    if let Some(rendered) = render_arena(plan.meta, &plan.server_predicate, state)? {
-        predicates.push(rendered);
+    if plan.server_predicate.root().is_some() {
+        push_prefix(sql, &mut wrote);
+        render_arena_into(plan.meta, &plan.server_predicate, state, sql)?;
     }
     let filtered_row;
     let row_predicate = if let Some(field) = exclude_field {
@@ -149,15 +165,14 @@ pub(super) fn render_filters_excluding<E: SearchEntity>(
     } else {
         &plan.row_predicate
     };
-    if let Some(rendered) = render_arena(plan.meta, row_predicate, state)? {
-        predicates.push(rendered);
+    if row_predicate.root().is_some() {
+        push_prefix(sql, &mut wrote);
+        render_arena_into(plan.meta, row_predicate, state, sql)?;
     }
     if include_cursor && let PagingMode::Cursor(Some(cursor)) = &plan.paging.mode {
-        predicates.push(render_cursor(plan, cursor.values(), state)?);
-    }
-    if !predicates.is_empty() {
-        sql.push_str(" WHERE ");
-        sql.push_str(&predicates.join(" AND "));
+        let rendered = render_cursor(plan, cursor.values(), state)?;
+        push_prefix(sql, &mut wrote);
+        sql.push_str(&rendered);
     }
     Ok(())
 }
@@ -197,19 +212,26 @@ pub(super) fn render_having<E: SearchEntity>(
     state: &mut RenderState,
     sql: &mut String,
 ) -> Result<(), RenderError> {
-    let mut predicates = Vec::new();
+    let mut wrote = false;
+    let push_prefix = |sql: &mut String, wrote: &mut bool| {
+        if *wrote {
+            sql.push_str(" AND ");
+        } else {
+            sql.push_str(" HAVING ");
+            *wrote = true;
+        }
+    };
     if let Some(fixed) = plan.meta.fixed_having {
-        predicates.push(fixed.to_owned());
+        push_prefix(sql, &mut wrote);
+        sql.push_str(fixed);
     }
-    if let Some(rendered) = render_arena(plan.meta, &plan.server_group_predicate, state)? {
-        predicates.push(rendered);
+    if plan.server_group_predicate.root().is_some() {
+        push_prefix(sql, &mut wrote);
+        render_arena_into(plan.meta, &plan.server_group_predicate, state, sql)?;
     }
-    if let Some(rendered) = render_arena(plan.meta, &plan.group_predicate, state)? {
-        predicates.push(rendered);
-    }
-    if !predicates.is_empty() {
-        sql.push_str(" HAVING ");
-        sql.push_str(&predicates.join(" AND "));
+    if plan.group_predicate.root().is_some() {
+        push_prefix(sql, &mut wrote);
+        render_arena_into(plan.meta, &plan.group_predicate, state, sql)?;
     }
     Ok(())
 }

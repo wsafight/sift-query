@@ -4,8 +4,8 @@ use sqlx::{FromRow, Postgres, Row};
 use tokio::time::{Instant, timeout_at};
 
 use crate::execution::io::{
-    PreparedPgQuery, close_hard, configure_statement_timeout, execute_cluster_raw, fail_statement,
-    fail_statement_err, finish_statement, finish_statement_err,
+    PreparedPgQuery, close_hard, configure_statement_timeout_with, execute_cluster_raw,
+    fail_statement_err_with, fail_statement_with, finish_statement_err_with, finish_statement_with,
 };
 use crate::postgres::decode::decode_map;
 use crate::{Page, PgSearchError, PgSiftQuery, RowMap, TimeoutStage};
@@ -56,13 +56,17 @@ impl PgSiftQuery {
         D: Fn(&PgRow) -> Result<R, PgSearchError>,
         F: FnOnce() -> Result<PreparedPgQuery, PgSearchError>,
     {
+        let mode = self.execution.statement_timeout_mode;
         let connection = self.acquire(deadline).await?;
         let connection =
-            configure_statement_timeout(connection, deadline, TimeoutStage::ListQuery).await?;
+            configure_statement_timeout_with(mode, connection, deadline, TimeoutStage::ListQuery)
+                .await?;
         let (connection, rows) = match fetch_window_rows_raw(connection, window, deadline).await? {
             (connection, Ok(rows)) => (connection, rows),
             (connection, Err(error)) => {
-                return Err(fail_statement(connection, error, TimeoutStage::ListQuery).await);
+                return Err(
+                    fail_statement_with(mode, connection, error, TimeoutStage::ListQuery).await,
+                );
             }
         };
         let decoded = rows
@@ -76,14 +80,15 @@ impl PgSiftQuery {
             });
         let (data, total_count) = match decoded {
             Ok((data, Some(count))) => {
-                finish_statement(connection, Ok(()), TimeoutStage::ListQuery).await?;
+                finish_statement_with(mode, connection, Ok(()), TimeoutStage::ListQuery).await?;
                 (data, count)
             }
             Ok((data, None)) => {
                 let fallback = match fallback() {
                     Ok(prepared) => prepared,
                     Err(error) => {
-                        return Err(fail_statement_err(
+                        return Err(fail_statement_err_with(
+                            mode,
                             connection,
                             error,
                             TimeoutStage::ClusterQuery,
@@ -93,12 +98,23 @@ impl PgSiftQuery {
                 };
                 let (connection, cluster) =
                     execute_cluster_raw::<E>(connection, fallback, None, E::META, deadline).await?;
-                let (_, (count, _)) =
-                    finish_statement_err(connection, cluster, TimeoutStage::ClusterQuery).await?;
+                let (_, (count, _)) = finish_statement_err_with(
+                    mode,
+                    connection,
+                    cluster,
+                    TimeoutStage::ClusterQuery,
+                )
+                .await?;
                 (data, count)
             }
             Err(error) => {
-                return Err(fail_statement_err(connection, error, TimeoutStage::ListQuery).await);
+                return Err(fail_statement_err_with(
+                    mode,
+                    connection,
+                    error,
+                    TimeoutStage::ListQuery,
+                )
+                .await);
             }
         };
         Ok(Page::new(data, total_count, Vec::new(), None))

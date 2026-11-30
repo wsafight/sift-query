@@ -23,7 +23,7 @@ license = "Apache-2.0"
 repository = "https://github.com/wsafight/sift-query.git"
 
 [workspace.dependencies]
-actix-web = "4.11.0"
+actix-web = "4.20.0"
 axum = "0.8.6"
 async-stream = "0.3.6"
 base64 = "0.22.1"

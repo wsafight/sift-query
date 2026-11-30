@@ -3,6 +3,8 @@
 //! Split out of [`super`] so that the operator table and the tree walk stay
 //! readable; the surrounding query assembly lives in the parent module.
 
+use std::fmt::Write;
+
 use sift_query_core::{
     Condition, NodeId, Operator, PredicateArena, PredicateNode, ScalarValue, TypedList,
 };
@@ -11,11 +13,12 @@ use super::RenderState;
 use super::types::supports_array;
 use crate::RenderError;
 
-fn render_condition(
+fn write_condition(
     meta: &'static sift_query_core::EntityMeta,
     condition: &Condition,
     state: &mut RenderState,
-) -> Result<String, RenderError> {
+    out: &mut String,
+) -> Result<(), RenderError> {
     let field = meta
         .field(condition.field)
         .ok_or(RenderError::UnknownField(condition.field.0))?;
@@ -25,18 +28,30 @@ fn render_condition(
             RenderError::InvalidCondition(format!("{} needs one value", field.public_name))
         })
     };
-    let binary = |operator: &str, state: &mut RenderState| -> Result<String, RenderError> {
-        let placeholder = state.bind(one()?);
-        Ok(format!("{column} {operator} {placeholder}"))
+    let mut binary = |operator: &str, state: &mut RenderState| -> Result<(), RenderError> {
+        out.push_str(column);
+        out.push(' ');
+        out.push_str(operator);
+        out.push(' ');
+        state.write_bind(one()?, out);
+        Ok(())
     };
     match condition.operator {
         Operator::Eq if condition.ignore_case => {
-            let placeholder = state.bind(one()?);
-            Ok(format!("lower({column}) = lower({placeholder})"))
+            out.push_str("lower(");
+            out.push_str(column);
+            out.push_str(") = lower(");
+            state.write_bind(one()?, out);
+            out.push(')');
+            Ok(())
         }
         Operator::Ne if condition.ignore_case => {
-            let placeholder = state.bind(one()?);
-            Ok(format!("lower({column}) <> lower({placeholder})"))
+            out.push_str("lower(");
+            out.push_str(column);
+            out.push_str(") <> lower(");
+            state.write_bind(one()?, out);
+            out.push(')');
+            Ok(())
         }
         Operator::Eq => binary("=", state),
         Operator::Ne => binary("<>", state),
@@ -51,9 +66,12 @@ fn render_condition(
                     field.public_name
                 )));
             }
-            let lower = state.bind(condition.values[0].clone());
-            let upper = state.bind(condition.values[1].clone());
-            Ok(format!("{column} BETWEEN {lower} AND {upper}"))
+            out.push_str(column);
+            out.push_str(" BETWEEN ");
+            state.write_bind(condition.values[0].clone(), out);
+            out.push_str(" AND ");
+            state.write_bind(condition.values[1].clone(), out);
+            Ok(())
         }
         Operator::NotBetween => {
             if condition.values.len() != 2 {
@@ -62,9 +80,12 @@ fn render_condition(
                     field.public_name
                 )));
             }
-            let lower = state.bind(condition.values[0].clone());
-            let upper = state.bind(condition.values[1].clone());
-            Ok(format!("{column} NOT BETWEEN {lower} AND {upper}"))
+            out.push_str(column);
+            out.push_str(" NOT BETWEEN ");
+            state.write_bind(condition.values[0].clone(), out);
+            out.push_str(" AND ");
+            state.write_bind(condition.values[1].clone(), out);
+            Ok(())
         }
         Operator::InList | Operator::NotIn => {
             if !supports_array(field.value_type) {
@@ -75,25 +96,51 @@ fn render_condition(
             }
             let list = TypedList::new(field.value_type, condition.values.clone())
                 .map_err(|error| RenderError::InvalidCondition(error.to_string()))?;
-            let placeholder = state.bind_array(list);
+            out.push_str(column);
             if condition.operator == Operator::InList {
-                Ok(format!("{column} = ANY({placeholder})"))
+                out.push_str(" = ANY(");
             } else {
-                Ok(format!("{column} <> ALL({placeholder})"))
+                out.push_str(" <> ALL(");
             }
+            state.write_bind_array(list, out);
+            out.push(')');
+            Ok(())
         }
-        Operator::IsNull => Ok(format!("{column} IS NULL")),
-        Operator::NotNull => Ok(format!("{column} IS NOT NULL")),
-        Operator::Empty => Ok(format!("({column} IS NULL OR {column} = '')")),
-        Operator::NotEmpty => Ok(format!("({column} IS NOT NULL AND {column} <> '')")),
-        Operator::AlwaysTrue => Ok("1 = 1".to_owned()),
-        Operator::AlwaysFalse => Ok("1 = 0".to_owned()),
-        Operator::Custom(operator) => render_custom_template(
+        Operator::IsNull => {
+            out.push_str(column);
+            out.push_str(" IS NULL");
+            Ok(())
+        }
+        Operator::NotNull => {
+            out.push_str(column);
+            out.push_str(" IS NOT NULL");
+            Ok(())
+        }
+        Operator::Empty => {
+            write!(out, "({column} IS NULL OR {column} = '')")
+                .expect("writing to String cannot fail");
+            Ok(())
+        }
+        Operator::NotEmpty => {
+            write!(out, "({column} IS NOT NULL AND {column} <> '')")
+                .expect("writing to String cannot fail");
+            Ok(())
+        }
+        Operator::AlwaysTrue => {
+            out.push_str("1 = 1");
+            Ok(())
+        }
+        Operator::AlwaysFalse => {
+            out.push_str("1 = 0");
+            Ok(())
+        }
+        Operator::Custom(operator) => write_custom_template(
             operator.template(),
             column,
             &condition.values,
             operator.types().is_some(),
             state,
+            out,
         ),
         Operator::StartWith | Operator::EndWith | Operator::Contain => {
             let ScalarValue::Text(value) = one()? else {
@@ -103,13 +150,16 @@ fn render_condition(
                 )));
             };
             let pattern = like_pattern(&value, condition.operator);
-            let placeholder = state.bind(ScalarValue::Text(pattern));
             let operator = if condition.ignore_case {
-                "ILIKE"
+                " ILIKE "
             } else {
-                "LIKE"
+                " LIKE "
             };
-            Ok(format!("{column} {operator} {placeholder} ESCAPE '\\'"))
+            out.push_str(column);
+            out.push_str(operator);
+            state.write_bind(ScalarValue::Text(pattern), out);
+            out.push_str(" ESCAPE '\\'");
+            Ok(())
         }
         Operator::NotLike => {
             let ScalarValue::Text(value) = one()? else {
@@ -118,13 +168,15 @@ fn render_condition(
                     field.public_name
                 )));
             };
-            let placeholder = state.bind(ScalarValue::Text(value));
             let operator = if condition.ignore_case {
-                "NOT ILIKE"
+                " NOT ILIKE "
             } else {
-                "NOT LIKE"
+                " NOT LIKE "
             };
-            Ok(format!("{column} {operator} {placeholder}"))
+            out.push_str(column);
+            out.push_str(operator);
+            state.write_bind(ScalarValue::Text(value), out);
+            Ok(())
         }
         Operator::OrLike => {
             if condition.values.is_empty() {
@@ -134,22 +186,27 @@ fn render_condition(
                 )));
             }
             let operator = if condition.ignore_case {
-                "ILIKE"
+                " ILIKE "
             } else {
-                "LIKE"
+                " LIKE "
             };
-            let mut parts = Vec::with_capacity(condition.values.len());
-            for value in &condition.values {
+            out.push('(');
+            for (index, value) in condition.values.iter().enumerate() {
                 let ScalarValue::Text(value) = value else {
                     return Err(RenderError::InvalidCondition(format!(
                         "{} needs text patterns",
                         field.public_name
                     )));
                 };
-                let placeholder = state.bind(ScalarValue::Text(value.clone()));
-                parts.push(format!("{column} {operator} {placeholder}"));
+                if index > 0 {
+                    out.push_str(" OR ");
+                }
+                out.push_str(column);
+                out.push_str(operator);
+                state.write_bind(ScalarValue::Text(value.clone()), out);
             }
-            Ok(format!("({})", parts.join(" OR ")))
+            out.push(')');
+            Ok(())
         }
         _ => Err(RenderError::InvalidCondition(
             "operator is not supported by the PostgreSQL renderer".to_owned(),
@@ -181,14 +238,14 @@ pub(crate) fn custom_placeholder_indices(template: &str) -> Result<Vec<usize>, R
     Ok(indices)
 }
 
-fn render_custom_template(
+fn write_custom_template(
     template: &str,
     column: &str,
     values: &[ScalarValue],
     cast_binds: bool,
     state: &mut RenderState,
-) -> Result<String, RenderError> {
-    let mut output = String::with_capacity(template.len() + column.len());
+    output: &mut String,
+) -> Result<(), RenderError> {
     let mut rest = template;
     while let Some(open) = rest.find('{') {
         output.push_str(&rest[..open]);
@@ -216,12 +273,11 @@ fn render_custom_template(
                     "custom operator placeholder {{{index}}} out of range"
                 ))
             })?;
-            let mut placeholder = state.bind(value.clone());
+            state.write_bind(value.clone(), output);
             if cast_binds {
-                placeholder.push_str("::");
-                placeholder.push_str(super::types::bind_type(value.value_type())?);
+                output.push_str("::");
+                output.push_str(super::types::bind_type(value.value_type())?);
             }
-            output.push_str(&placeholder);
         } else {
             output.push('{');
             output.push_str(token);
@@ -230,7 +286,7 @@ fn render_custom_template(
         rest = &after_open[close + 1..];
     }
     output.push_str(rest);
-    Ok(output)
+    Ok(())
 }
 
 pub(crate) fn like_pattern(input: &str, operator: Operator) -> String {
@@ -250,38 +306,45 @@ pub(crate) fn like_pattern(input: &str, operator: Operator) -> String {
     output
 }
 
-pub(super) fn render_arena(
+pub(super) fn render_arena_into(
     meta: &'static sift_query_core::EntityMeta,
     arena: &PredicateArena,
     state: &mut RenderState,
-) -> Result<Option<String>, RenderError> {
-    arena
-        .root()
-        .map(|root| render_node(meta, arena, root, state))
-        .transpose()
+    out: &mut String,
+) -> Result<bool, RenderError> {
+    let Some(root) = arena.root() else {
+        return Ok(false);
+    };
+    write_node(meta, arena, root, state, out)?;
+    Ok(true)
 }
 
-fn render_node(
+fn write_node(
     meta: &'static sift_query_core::EntityMeta,
     arena: &PredicateArena,
     id: NodeId,
     state: &mut RenderState,
-) -> Result<String, RenderError> {
+    out: &mut String,
+) -> Result<(), RenderError> {
     match arena.node(id).ok_or(RenderError::InvalidCondition(
         "predicate node is missing".to_owned(),
     ))? {
-        PredicateNode::Condition(condition) => render_condition(meta, condition, state),
+        PredicateNode::Condition(condition) => write_condition(meta, condition, state, out),
         PredicateNode::And(children) | PredicateNode::Or(children) => {
             let separator = if matches!(arena.node(id), Some(PredicateNode::And(_))) {
                 " AND "
             } else {
                 " OR "
             };
-            let mut rendered = Vec::with_capacity(children.len());
-            for child in children {
-                rendered.push(render_node(meta, arena, *child, state)?);
+            out.push('(');
+            for (index, child) in children.iter().enumerate() {
+                if index > 0 {
+                    out.push_str(separator);
+                }
+                write_node(meta, arena, *child, state, out)?;
             }
-            Ok(format!("({})", rendered.join(separator)))
+            out.push(')');
+            Ok(())
         }
     }
 }

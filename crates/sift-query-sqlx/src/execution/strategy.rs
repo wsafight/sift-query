@@ -8,9 +8,9 @@ use sqlx::postgres::PgRow;
 use tokio::time::{Instant, timeout_at};
 
 use crate::execution::io::{
-    PreparedPgQuery, close_hard, configure_local_statement_timeout, configure_statement_timeout,
-    execute_cluster_raw, execute_maps_raw, execute_typed_raw, fetch_cluster, finish_statement_err,
-    map_sql_error,
+    PreparedPgQuery, close_hard, configure_local_statement_timeout_with,
+    configure_statement_timeout_with, execute_cluster_raw, execute_maps_raw, execute_typed_raw,
+    fail_statement_err_with, fetch_cluster, finish_statement_err_with, map_sql_error,
 };
 use crate::{Page, PgSearchError, PgSiftQuery, RowMap, TimeoutStage};
 
@@ -37,6 +37,21 @@ pub enum CountStrategy {
     #[default]
     Separate,
     WindowWhenPossible,
+}
+
+/// Controls whether PostgreSQL `statement_timeout` is set and reset on every
+/// query or delegated to the connection pool's session default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum StatementTimeoutMode {
+    /// Applies `set_config('statement_timeout', ...)` before each query and
+    /// `RESET statement_timeout` before returning the connection to the pool.
+    #[default]
+    PerQuery,
+    /// Skips per-query `set_config` and `RESET statement_timeout`, relying on
+    /// pool-level `statement_timeout` plus the client-side deadline (which
+    /// hard-closes the connection on timeout). Saves 2 round-trips per query.
+    PoolDefault,
 }
 
 impl PgSiftQuery {
@@ -115,12 +130,17 @@ impl PgSiftQuery {
             }
             other => other,
         };
+        let mode = self.execution.statement_timeout_mode;
         match strategy {
             ExecutionStrategy::SequentialBestEffort => {
                 let connection = self.acquire(deadline).await?;
-                let connection =
-                    configure_statement_timeout(connection, deadline, TimeoutStage::ListQuery)
-                        .await?;
+                let connection = configure_statement_timeout_with(
+                    mode,
+                    connection,
+                    deadline,
+                    TimeoutStage::ListQuery,
+                )
+                .await?;
                 let (connection, data) = match list {
                     Some(rendered) => {
                         let (connection, result) =
@@ -128,7 +148,8 @@ impl PgSiftQuery {
                         match result {
                             Ok(rows) => (connection, rows),
                             Err(error) => {
-                                return Err(crate::execution::io::fail_statement_err(
+                                return Err(fail_statement_err_with(
+                                    mode,
                                     connection,
                                     error,
                                     TimeoutStage::ListQuery,
@@ -141,16 +162,21 @@ impl PgSiftQuery {
                 };
                 let (connection, cluster_result) =
                     execute_cluster_raw(connection, cluster, options, E::META, deadline).await?;
-                let (_, (total_count, summaries)) =
-                    finish_statement_err(connection, cluster_result, TimeoutStage::ClusterQuery)
-                        .await?;
+                let (_, (total_count, summaries)) = finish_statement_err_with(
+                    mode,
+                    connection,
+                    cluster_result,
+                    TimeoutStage::ClusterQuery,
+                )
+                .await?;
                 Ok(Page::new(data, total_count, summaries, None))
             }
             ExecutionStrategy::ParallelBestEffort => {
                 let Some(list) = list else {
                     let connection = self.acquire(deadline).await?;
                     let (_, (total_count, summaries)) =
-                        fetch_cluster(connection, cluster, options, E::META, deadline).await?;
+                        fetch_cluster(connection, cluster, options, E::META, deadline, mode)
+                            .await?;
                     return Ok(Page::new(Vec::new(), total_count, summaries, None));
                 };
                 let permit = timeout_at(deadline, self.parallel_gate.acquire())
@@ -163,12 +189,21 @@ impl PgSiftQuery {
                     // future; closing on drop prevents returning a connection
                     // with a live statement_timeout or in-flight query.
                     connection.close_on_drop();
-                    let connection =
-                        configure_statement_timeout(connection, deadline, TimeoutStage::ListQuery)
-                            .await?;
+                    let connection = configure_statement_timeout_with(
+                        mode,
+                        connection,
+                        deadline,
+                        TimeoutStage::ListQuery,
+                    )
+                    .await?;
                     let (connection, result) = execute_list(connection, list, deadline).await?;
-                    let (mut connection, rows) =
-                        finish_statement_err(connection, result, TimeoutStage::ListQuery).await?;
+                    let (mut connection, rows) = finish_statement_err_with(
+                        mode,
+                        connection,
+                        result,
+                        TimeoutStage::ListQuery,
+                    )
+                    .await?;
                     connection.return_to_pool().await;
                     Ok::<_, PgSearchError>(rows)
                 };
@@ -176,7 +211,8 @@ impl PgSiftQuery {
                     let mut connection = self.acquire(deadline).await?;
                     connection.close_on_drop();
                     let (mut connection, cluster) =
-                        fetch_cluster(connection, cluster, options, E::META, deadline).await?;
+                        fetch_cluster(connection, cluster, options, E::META, deadline, mode)
+                            .await?;
                     connection.return_to_pool().await;
                     Ok::<_, PgSearchError>(cluster)
                 };
@@ -189,7 +225,8 @@ impl PgSiftQuery {
                 let mut connection = self.acquire(deadline).await?;
                 connection.close_on_drop();
                 let connection = begin_snapshot(connection, isolation, deadline).await?;
-                let connection = configure_local_statement_timeout(
+                let connection = configure_local_statement_timeout_with(
+                    mode,
                     connection,
                     deadline,
                     TimeoutStage::ListQuery,

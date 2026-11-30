@@ -27,9 +27,14 @@ impl PgSiftQuery {
                 )?)?;
                 let deadline = self.deadline::<E>();
                 let connection = self.acquire(deadline).await?;
-                let (_, rows) =
-                    fetch_typed::<E>(connection, rendered, deadline, TimeoutStage::ListQuery)
-                        .await?;
+                let (_, rows) = fetch_typed::<E>(
+                    connection,
+                    rendered,
+                    deadline,
+                    TimeoutStage::ListQuery,
+                    self.execution.statement_timeout_mode,
+                )
+                .await?;
                 Ok(rows)
             },
             Vec::len,
@@ -62,9 +67,14 @@ impl PgSiftQuery {
                 )?)?;
                 let deadline = self.deadline::<E>();
                 let connection = self.acquire(deadline).await?;
-                let (_, mut rows) =
-                    fetch_typed::<E>(connection, rendered, deadline, TimeoutStage::ListQuery)
-                        .await?;
+                let (_, mut rows) = fetch_typed::<E>(
+                    connection,
+                    rendered,
+                    deadline,
+                    TimeoutStage::ListQuery,
+                    self.execution.statement_timeout_mode,
+                )
+                .await?;
                 Ok(rows.pop())
             },
             |row| usize::from(row.is_some()),
@@ -97,8 +107,15 @@ impl PgSiftQuery {
                 )?)?;
                 let deadline = self.deadline::<E>();
                 let connection = self.acquire(deadline).await?;
-                let (_, (count, _)) =
-                    fetch_cluster::<E>(connection, rendered, None, E::META, deadline).await?;
+                let (_, (count, _)) = fetch_cluster::<E>(
+                    connection,
+                    rendered,
+                    None,
+                    E::META,
+                    deadline,
+                    self.execution.statement_timeout_mode,
+                )
+                .await?;
                 Ok(count)
             },
             |_| 0,
@@ -136,8 +153,13 @@ impl PgSiftQuery {
                 )?)?;
                 let deadline = self.deadline::<E>();
                 let connection = self.acquire(deadline).await?;
-                let (_, value) =
-                    fetch_sum::<<T as PgSumType>::Output>(connection, rendered, deadline).await?;
+                let (_, value) = fetch_sum::<<T as PgSumType>::Output>(
+                    connection,
+                    rendered,
+                    deadline,
+                    self.execution.statement_timeout_mode,
+                )
+                .await?;
                 Ok(value)
             },
             |_| 0,

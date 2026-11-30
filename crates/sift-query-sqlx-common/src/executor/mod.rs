@@ -31,6 +31,7 @@ pub struct PortableExecutor<B: Backend> {
     pub(crate) pool: Pool<B::Database>,
     pub(crate) policy: QueryPolicy,
     pub(crate) timeout: Duration,
+    pub(crate) window_count: bool,
     pub(crate) renderer: Renderer,
     pub(crate) template_cache: Arc<crate::template::TemplateCache>,
     pub(crate) scan_gate: Arc<Semaphore>,
@@ -46,6 +47,7 @@ impl<B: Backend> Clone for PortableExecutor<B> {
             pool: self.pool.clone(),
             policy: self.policy.clone(),
             timeout: self.timeout,
+            window_count: self.window_count,
             renderer: self.renderer,
             template_cache: Arc::clone(&self.template_cache),
             scan_gate: Arc::clone(&self.scan_gate),
@@ -65,6 +67,7 @@ impl<B: Backend> PortableExecutor<B> {
             pool,
             policy: QueryPolicy::default(),
             timeout,
+            window_count: false,
             renderer: Renderer::new(B::DIALECT),
             template_cache: Arc::new(crate::template::TemplateCache::default_bounded()),
             scan_gate,
@@ -79,6 +82,12 @@ impl<B: Backend> PortableExecutor<B> {
     pub fn with_policy(mut self, policy: QueryPolicy, timeout: Duration) -> Self {
         self.policy = policy;
         self.timeout = timeout;
+        self
+    }
+
+    #[must_use]
+    pub fn with_window_count(mut self, window_count: bool) -> Self {
+        self.window_count = window_count;
         self
     }
 

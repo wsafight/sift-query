@@ -31,9 +31,14 @@ impl PgSiftQuery {
                 )?)?;
                 let deadline = self.deadline::<E>();
                 let connection = self.acquire(deadline).await?;
-                let (_, mut data) =
-                    fetch_typed::<E>(connection, rendered, deadline, TimeoutStage::ListQuery)
-                        .await?;
+                let (_, mut data) = fetch_typed::<E>(
+                    connection,
+                    rendered,
+                    deadline,
+                    TimeoutStage::ListQuery,
+                    self.execution.statement_timeout_mode,
+                )
+                .await?;
                 let has_more = data.len() > size as usize;
                 if has_more {
                     data.truncate(size as usize);
@@ -80,7 +85,14 @@ impl PgSiftQuery {
                 )?)?;
                 let deadline = self.deadline::<E>();
                 let connection = self.acquire(deadline).await?;
-                let (_, mut data) = fetch_maps(connection, rendered, &plan, deadline).await?;
+                let (_, mut data) = fetch_maps(
+                    connection,
+                    rendered,
+                    &plan,
+                    deadline,
+                    self.execution.statement_timeout_mode,
+                )
+                .await?;
                 let has_more = data.len() > size as usize;
                 if has_more {
                     data.truncate(size as usize);

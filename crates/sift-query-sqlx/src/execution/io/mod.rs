@@ -9,7 +9,9 @@ use tokio::time::{Instant, timeout_at};
 
 use crate::postgres::bind::build_arguments;
 use crate::postgres::decode::{decode_map, decode_summaries};
-use crate::{PgSearchError, RenderedPgQuery, RowMap, SummaryValue, TimeoutStage};
+use crate::{
+    PgSearchError, RenderedPgQuery, RowMap, StatementTimeoutMode, SummaryValue, TimeoutStage,
+};
 
 pub(crate) struct PreparedPgQuery {
     pub(crate) sql: Arc<str>,
@@ -58,14 +60,15 @@ pub(crate) async fn fetch_typed<E>(
     prepared: PreparedPgQuery,
     deadline: Instant,
     stage: TimeoutStage,
+    mode: StatementTimeoutMode,
 ) -> Result<(PoolConnection<Postgres>, Vec<E>), PgSearchError>
 where
     E: Send + Unpin + for<'row> FromRow<'row, PgRow>,
 {
-    let connection = configure_statement_timeout(connection, deadline, stage).await?;
+    let connection = configure_statement_timeout_with(mode, connection, deadline, stage).await?;
     let (connection, result) =
         execute_typed_raw::<E>(connection, prepared, deadline, stage).await?;
-    finish_statement(connection, result, stage).await
+    finish_statement_with(mode, connection, result, stage).await
 }
 
 pub(crate) async fn execute_typed_raw<E>(
@@ -107,11 +110,13 @@ pub(crate) async fn fetch_maps<E: SearchEntity>(
     prepared: PreparedPgQuery,
     plan: &QueryPlan<E>,
     deadline: Instant,
+    mode: StatementTimeoutMode,
 ) -> Result<(PoolConnection<Postgres>, Vec<RowMap>), PgSearchError> {
     let connection =
-        configure_statement_timeout(connection, deadline, TimeoutStage::ListQuery).await?;
+        configure_statement_timeout_with(mode, connection, deadline, TimeoutStage::ListQuery)
+            .await?;
     let (connection, result) = execute_maps_raw(connection, prepared, plan, deadline).await?;
-    finish_statement_err(connection, result, TimeoutStage::ListQuery).await
+    finish_statement_err_with(mode, connection, result, TimeoutStage::ListQuery).await
 }
 
 pub(crate) async fn execute_maps_raw<E: SearchEntity>(
@@ -164,12 +169,14 @@ pub(crate) async fn fetch_cluster<E: SearchEntity>(
     options: Option<&SearchOptions<E>>,
     meta: &'static sift_query_core::EntityMeta,
     deadline: Instant,
+    mode: StatementTimeoutMode,
 ) -> Result<(PoolConnection<Postgres>, (i64, Vec<SummaryValue>)), PgSearchError> {
     let connection =
-        configure_statement_timeout(connection, deadline, TimeoutStage::ClusterQuery).await?;
+        configure_statement_timeout_with(mode, connection, deadline, TimeoutStage::ClusterQuery)
+            .await?;
     let (connection, result) =
         execute_cluster_raw(connection, prepared, options, meta, deadline).await?;
-    finish_statement_err(connection, result, TimeoutStage::ClusterQuery).await
+    finish_statement_err_with(mode, connection, result, TimeoutStage::ClusterQuery).await
 }
 
 pub(crate) async fn execute_cluster_raw<E: SearchEntity>(
@@ -227,12 +234,14 @@ pub(crate) async fn fetch_sum<T>(
     connection: PoolConnection<Postgres>,
     prepared: PreparedPgQuery,
     deadline: Instant,
+    mode: StatementTimeoutMode,
 ) -> Result<(PoolConnection<Postgres>, Option<T>), PgSearchError>
 where
     T: Send + Unpin + for<'row> Decode<'row, Postgres> + Type<Postgres>,
 {
     let mut connection =
-        configure_statement_timeout(connection, deadline, TimeoutStage::ClusterQuery).await?;
+        configure_statement_timeout_with(mode, connection, deadline, TimeoutStage::ClusterQuery)
+            .await?;
     let started = Instant::now();
     let result = timeout_at(
         deadline,
@@ -244,7 +253,7 @@ where
         close_hard(connection).await;
         return Err(PgSearchError::Timeout(TimeoutStage::ClusterQuery));
     };
-    let result = finish_statement(connection, result, TimeoutStage::ClusterQuery).await;
+    let result = finish_statement_with(mode, connection, result, TimeoutStage::ClusterQuery).await;
     tracing::debug!(
         cluster_duration_us = elapsed_micros(started),
         "completed SiftQuery sum"
@@ -326,18 +335,30 @@ pub(crate) async fn configure_statement_timeout(
     deadline: Instant,
     stage: TimeoutStage,
 ) -> Result<PoolConnection<Postgres>, PgSearchError> {
-    set_statement_timeout(connection, deadline, stage, false).await
+    configure_statement_timeout_with(StatementTimeoutMode::PerQuery, connection, deadline, stage)
+        .await
 }
 
-pub(crate) async fn configure_local_statement_timeout(
+pub(crate) async fn configure_statement_timeout_with(
+    mode: StatementTimeoutMode,
     connection: PoolConnection<Postgres>,
     deadline: Instant,
     stage: TimeoutStage,
 ) -> Result<PoolConnection<Postgres>, PgSearchError> {
-    set_statement_timeout(connection, deadline, stage, true).await
+    set_statement_timeout(mode, connection, deadline, stage, false).await
+}
+
+pub(crate) async fn configure_local_statement_timeout_with(
+    mode: StatementTimeoutMode,
+    connection: PoolConnection<Postgres>,
+    deadline: Instant,
+    stage: TimeoutStage,
+) -> Result<PoolConnection<Postgres>, PgSearchError> {
+    set_statement_timeout(mode, connection, deadline, stage, true).await
 }
 
 async fn set_statement_timeout(
+    mode: StatementTimeoutMode,
     mut connection: PoolConnection<Postgres>,
     deadline: Instant,
     stage: TimeoutStage,
@@ -346,6 +367,9 @@ async fn set_statement_timeout(
     let remaining = deadline.saturating_duration_since(Instant::now());
     if remaining.is_zero() {
         return Err(PgSearchError::Timeout(stage));
+    }
+    if mode == StatementTimeoutMode::PoolDefault {
+        return Ok(connection);
     }
     let milliseconds = remaining.as_millis().saturating_sub(10).max(1);
     let milliseconds = u64::try_from(milliseconds).unwrap_or(u64::MAX);
@@ -370,7 +394,17 @@ pub(crate) async fn finish_statement<T>(
     result: Result<T, sqlx::Error>,
     stage: TimeoutStage,
 ) -> Result<(PoolConnection<Postgres>, T), PgSearchError> {
-    finish_statement_err(
+    finish_statement_with(StatementTimeoutMode::PerQuery, connection, result, stage).await
+}
+
+pub(crate) async fn finish_statement_with<T>(
+    mode: StatementTimeoutMode,
+    connection: PoolConnection<Postgres>,
+    result: Result<T, sqlx::Error>,
+    stage: TimeoutStage,
+) -> Result<(PoolConnection<Postgres>, T), PgSearchError> {
+    finish_statement_err_with(
+        mode,
         connection,
         result.map_err(|error| external_sql_error(error, stage)),
         stage,
@@ -378,11 +412,15 @@ pub(crate) async fn finish_statement<T>(
     .await
 }
 
-pub(crate) async fn finish_statement_err<T>(
+pub(crate) async fn finish_statement_err_with<T>(
+    mode: StatementTimeoutMode,
     mut connection: PoolConnection<Postgres>,
     result: Result<T, PgSearchError>,
     stage: TimeoutStage,
 ) -> Result<(PoolConnection<Postgres>, T), PgSearchError> {
+    if mode == StatementTimeoutMode::PoolDefault {
+        return result.map(|value| (connection, value));
+    }
     // Restore the session default statement_timeout before returning the
     // connection to the pool. If the reset itself fails or times out (for
     // example inside an aborted Snapshot transaction), close the connection
@@ -420,7 +458,28 @@ pub(crate) async fn fail_statement(
     error: sqlx::Error,
     stage: TimeoutStage,
 ) -> PgSearchError {
-    fail_statement_err(connection, external_sql_error(error, stage), stage).await
+    fail_statement_with(StatementTimeoutMode::PerQuery, connection, error, stage).await
+}
+
+pub(crate) async fn fail_statement_with(
+    mode: StatementTimeoutMode,
+    connection: PoolConnection<Postgres>,
+    error: sqlx::Error,
+    stage: TimeoutStage,
+) -> PgSearchError {
+    fail_statement_err_with(mode, connection, external_sql_error(error, stage), stage).await
+}
+
+pub(crate) async fn fail_statement_err_with(
+    mode: StatementTimeoutMode,
+    connection: PoolConnection<Postgres>,
+    error: PgSearchError,
+    stage: TimeoutStage,
+) -> PgSearchError {
+    match finish_statement_err_with::<()>(mode, connection, Err(error), stage).await {
+        Ok(_) => PgSearchError::Timeout(stage),
+        Err(error) => error,
+    }
 }
 
 pub(crate) async fn fail_statement_err(
@@ -428,10 +487,7 @@ pub(crate) async fn fail_statement_err(
     error: PgSearchError,
     stage: TimeoutStage,
 ) -> PgSearchError {
-    match finish_statement_err::<()>(connection, Err(error), stage).await {
-        Ok(_) => PgSearchError::Timeout(stage),
-        Err(error) => error,
-    }
+    fail_statement_err_with(StatementTimeoutMode::PerQuery, connection, error, stage).await
 }
 
 pub(crate) fn map_sql_error(error: sqlx::Error, stage: TimeoutStage) -> PgSearchError {

@@ -45,6 +45,7 @@ impl PgSiftQuery {
                     rendered,
                     deadline,
                     crate::TimeoutStage::ListQuery,
+                    self.execution.statement_timeout_mode,
                 )
                 .await?;
                 let has_more = data.len() > size as usize;

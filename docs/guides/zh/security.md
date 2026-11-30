@@ -1,6 +1,6 @@
 # 安全报告
 
-SiftQuery 目前处于 pre-1.0 阶段。安全修复面向最新的 `0.2.x` 版本发布，不承诺长期支持（LTS）窗口。
+SiftQuery 目前处于 pre-1.0 阶段。安全修复面向最新的 `0.3.x` 版本发布，不承诺长期支持（LTS）窗口。
 
 如发现疑似安全漏洞，请通过 [GitHub 私密漏洞报告](https://github.com/wsafight/sift-query/security/advisories/new) 私下反馈（本仓库已开启私密报告功能）。一般缺陷反馈请使用 [GitHub Issues](https://github.com/wsafight/sift-query/issues)。
 

@@ -7,10 +7,12 @@ use std::fmt;
 type HmacSha256 = Hmac<Sha256>;
 const VERSION: u8 = 1;
 const SIGNATURE_BYTES: usize = 32;
+const MAX_FALLBACK_KEYS: usize = 8;
 
 #[derive(Clone)]
 pub struct CursorCodec {
-    mac: HmacSha256,
+    primary: HmacSha256,
+    fallbacks: Vec<HmacSha256>,
 }
 
 impl fmt::Debug for CursorCodec {
@@ -18,21 +20,67 @@ impl fmt::Debug for CursorCodec {
         formatter
             .debug_struct("CursorCodec")
             .field("key", &"[REDACTED]")
-            .finish()
+            .field("fallback_keys", &self.fallbacks.len())
+            .finish_non_exhaustive()
     }
 }
 
+fn build_mac(key: &[u8]) -> Result<HmacSha256, ConfigError> {
+    if key.len() < 32 {
+        return Err(ConfigError::Invalid(
+            "cursor signing key must contain at least 32 bytes".to_owned(),
+        ));
+    }
+    HmacSha256::new_from_slice(key)
+        .map_err(|_| ConfigError::Invalid("invalid cursor signing key".to_owned()))
+}
+
 impl CursorCodec {
+    /// Creates a cursor codec backed by a single HMAC-SHA256 signing key.
     pub fn new(key: impl AsRef<[u8]>) -> Result<Self, ConfigError> {
-        let key = key.as_ref();
-        if key.len() < 32 {
-            return Err(ConfigError::Invalid(
-                "cursor signing key must contain at least 32 bytes".to_owned(),
-            ));
+        Ok(Self {
+            primary: build_mac(key.as_ref())?,
+            fallbacks: Vec::new(),
+        })
+    }
+
+    /// Creates a cursor codec with a primary signing key and up to 8 previous
+    /// verification-only keys for zero-downtime key rotation.
+    ///
+    /// New cursors are always signed with `primary`. Incoming cursors are
+    /// verified against `primary` first, then each fallback key in order.
+    pub fn with_keys<K: AsRef<[u8]>>(
+        primary: impl AsRef<[u8]>,
+        fallbacks: impl IntoIterator<Item = K>,
+    ) -> Result<Self, ConfigError> {
+        let mut codec = Self::new(primary)?;
+        for key in fallbacks {
+            codec = codec.with_fallback_key(key)?;
         }
-        let mac = HmacSha256::new_from_slice(key)
-            .map_err(|_| ConfigError::Invalid("invalid cursor signing key".to_owned()))?;
-        Ok(Self { mac })
+        Ok(codec)
+    }
+
+    /// Appends a verification-only fallback key for zero-downtime key rotation.
+    pub fn with_fallback_key(mut self, key: impl AsRef<[u8]>) -> Result<Self, ConfigError> {
+        if self.fallbacks.len() >= MAX_FALLBACK_KEYS {
+            return Err(ConfigError::Invalid(format!(
+                "cursor codec supports at most {MAX_FALLBACK_KEYS} fallback keys"
+            )));
+        }
+        self.fallbacks.push(build_mac(key.as_ref())?);
+        Ok(self)
+    }
+
+    fn verify_signature(&self, payload: &[u8], signature: &[u8]) -> bool {
+        let verify = |template: &HmacSha256| {
+            let mut mac = template.clone();
+            mac.update(payload);
+            mac.verify_slice(signature).is_ok()
+        };
+        if verify(&self.primary) {
+            return true;
+        }
+        self.fallbacks.iter().any(verify)
     }
 
     pub fn encode<E: SearchEntity>(
@@ -62,7 +110,7 @@ impl CursorCodec {
             });
             encode_value(value, &mut payload)?;
         }
-        let mut mac = self.mac.clone();
+        let mut mac = self.primary.clone();
         mac.update(&payload);
         payload.extend_from_slice(&mac.finalize().into_bytes());
         Ok(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload))
@@ -81,10 +129,9 @@ impl CursorCodec {
         }
         let split = bytes.len() - SIGNATURE_BYTES;
         let (payload, signature) = bytes.split_at(split);
-        let mut mac = self.mac.clone();
-        mac.update(payload);
-        mac.verify_slice(signature)
-            .map_err(|_| invalid_cursor("cursor signature is invalid"))?;
+        if !self.verify_signature(payload, signature) {
+            return Err(invalid_cursor("cursor signature is invalid"));
+        }
         let mut reader = Reader::new(payload);
         if reader.u8()? != VERSION {
             return Err(invalid_cursor("unsupported cursor version"));

@@ -1,0 +1,18 @@
+# Cargo Audit configuration.
+# Only upstream-pinned transitive advisories with no compatible fix for our
+# MSRV (1.95.0) or current sqlx/actix-web major series are listed here.
+# Re-evaluate and remove entries whenever sqlx or actix-web releases updates.
+
+[advisories]
+ignore = [
+    # rsa 0.10.0-rc.18 pulled in by sqlx-mysql 0.9.0 (optional mysql feature).
+    "RUSTSEC-2023-0071",
+    # h2 0.3.27 pulled in by actix-http 3.22.1 (optional actix feature).
+    "RUSTSEC-2026-0258",
+    # libsqlite3-sys 0.30.1 pinned by sqlx-sqlite 0.9.0 (optional sqlite feature).
+    "RUSTSEC-2026-0459",
+    # url 2.5.8 (2.5.9 requires a newer MSRV than 1.95.0); sift-query never calls Url::origin().
+    "RUSTSEC-2026-0592",
+    # cookie 0.16.2 pinned by actix-web 4.20.0 (optional actix feature); sift-query does not use cookies.
+    "RUSTSEC-2026-0594",
+]

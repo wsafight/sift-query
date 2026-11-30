@@ -360,3 +360,105 @@ fn order_meta_converts_to_order_by_with_the_matching_null_order() {
     assert_eq!(order.direction, SortOrder::Desc);
     assert_eq!(order.nulls, NullOrder::First);
 }
+
+#[test]
+fn key_rotation_verifies_fallback_keys_and_signs_with_primary() {
+    let old_key = [0x11u8; 32];
+    let older_key = [0x22u8; 32];
+    let new_key = [0x33u8; 32];
+    let unrelated_key = [0x44u8; 32];
+
+    let order = order_of(&[(0, SortOrder::Asc)]);
+    let values = vec![CursorValue::Scalar(ScalarValue::I64(42))];
+
+    let old_codec = CursorCodec::new(old_key).unwrap();
+    let older_codec = CursorCodec::new(older_key).unwrap();
+    let unrelated_codec = CursorCodec::new(unrelated_key).unwrap();
+
+    let old_token = old_codec.encode::<RichEntity>(&order, &values).unwrap();
+    let older_token = older_codec.encode::<RichEntity>(&order, &values).unwrap();
+    let unrelated_token = unrelated_codec
+        .encode::<RichEntity>(&order, &values)
+        .unwrap();
+
+    let rotated = CursorCodec::with_keys(new_key, [old_key, older_key]).unwrap();
+
+    // Tokens signed with fallback keys still verify.
+    assert_eq!(
+        rotated
+            .decode::<RichEntity>(&old_token, &order)
+            .unwrap()
+            .values(),
+        values.as_slice()
+    );
+    assert_eq!(
+        rotated
+            .decode::<RichEntity>(&older_token, &order)
+            .unwrap()
+            .values(),
+        values.as_slice()
+    );
+
+    // Newly encoded tokens are always signed with the primary key.
+    let fresh_token = rotated.encode::<RichEntity>(&order, &values).unwrap();
+    let primary_only = CursorCodec::new(new_key).unwrap();
+    assert_eq!(
+        primary_only
+            .decode::<RichEntity>(&fresh_token, &order)
+            .unwrap()
+            .values(),
+        values.as_slice()
+    );
+    assert!(
+        old_codec
+            .decode::<RichEntity>(&fresh_token, &order)
+            .is_err()
+    );
+
+    // Unrelated keys and tampered tokens are still rejected.
+    assert_eq!(
+        rotated
+            .decode::<RichEntity>(&unrelated_token, &order)
+            .unwrap_err(),
+        ParamError::InvalidValue {
+            field: "cursor".to_owned(),
+            reason: "cursor signature is invalid".to_owned(),
+        }
+    );
+    let mut tampered_bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(&old_token)
+        .unwrap();
+    let last = tampered_bytes.len() - 1;
+    tampered_bytes[last] ^= 0xff;
+    let tampered = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(tampered_bytes);
+    assert!(rotated.decode::<RichEntity>(&tampered, &order).is_err());
+
+    // Debug never leaks key bytes.
+    let rendered = format!("{rotated:?}");
+    assert!(rendered.contains("REDACTED"));
+    assert!(rendered.contains("fallback_keys: 2"));
+    assert!(!rendered.contains("17"));
+    assert!(!rendered.contains("51"));
+}
+
+#[test]
+fn fallback_key_validation_enforces_length_and_count_limits() {
+    let err = CursorCodec::new([0x10u8; 32])
+        .unwrap()
+        .with_fallback_key([0x20u8; 31])
+        .unwrap_err();
+    assert_eq!(
+        err,
+        ConfigError::Invalid("cursor signing key must contain at least 32 bytes".to_owned())
+    );
+
+    let mut codec = CursorCodec::new([0x10u8; 32]).unwrap();
+    for index in 0..8u8 {
+        codec = codec.with_fallback_key([index + 1; 32]).unwrap();
+    }
+    let err = codec.with_fallback_key([0xffu8; 32]).unwrap_err();
+    assert_eq!(
+        err,
+        ConfigError::Invalid("cursor codec supports at most 8 fallback keys".to_owned())
+    );
+}

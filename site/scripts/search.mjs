@@ -13,10 +13,11 @@ function checked(result) {
 
 try {
   for (const lang of ['en', 'zh']) {
+    const prefix = lang === 'zh' ? 'zh/' : '';
     const {index} = checked(await createIndex());
     if (!index) throw new Error(`Pagefind did not create an index for ${lang}`);
     for (const page of pages) {
-      const $ = load(await readFile(`${dist}${lang}/${page.slug}/index.html`, 'utf8'));
+      const $ = load(await readFile(`${dist}${prefix}${page.slug}/index.html`, 'utf8'));
       const document = load('<html><head></head><body data-pagefind-body></body></html>');
       document('html').attr('lang', lang);
       document('head').append(document('<title>').text(page.title[lang]));
@@ -36,7 +37,7 @@ try {
         content: document.html(),
       }));
     }
-    checked(await index.writeFiles({outputPath: `${dist}${lang}/pagefind`}));
+    checked(await index.writeFiles({outputPath: `${dist}${prefix}pagefind`}));
   }
   console.log(`Indexed ${pages.length} documentation pages separately for English and Chinese.`);
 } finally {

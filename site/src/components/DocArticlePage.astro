@@ -2,27 +2,13 @@
 import ArrowLeft from '@lucide/astro/icons/arrow-left';
 import ArrowRight from '@lucide/astro/icons/arrow-right';
 import FileText from '@lucide/astro/icons/file-text';
-import {getCollection, render, type CollectionEntry} from 'astro:content';
-import Base from '../../layouts/Base.astro';
-import DocSidebar from '../../components/DocSidebar.astro';
-import TableOfContents from '../../components/TableOfContents.astro';
-import {groups, href, neighbors, pages, type DocPage} from '../../catalog';
-import {ui, type Lang} from '../../i18n';
-import '../../styles/docs.css';
-
-export async function getStaticPaths() {
-  const docsEn = await getCollection('docsEn');
-  const docsZh = await getCollection('docsZh');
-  return pages.flatMap(page => {
-    const entryEn = docsEn.find(item => item.id === page.slug);
-    const entryZh = docsZh.find(item => item.id === page.slug);
-    if (!entryEn || !entryZh) throw new Error(`Missing documentation entry for ${page.source}`);
-    return [
-      {params: {lang: 'en', slug: page.slug}, props: {lang: 'en' as Lang, page, entry: entryEn}},
-      {params: {lang: 'zh', slug: page.slug}, props: {lang: 'zh' as Lang, page, entry: entryZh}},
-    ];
-  });
-}
+import {render, type CollectionEntry} from 'astro:content';
+import Base from '../layouts/Base.astro';
+import DocSidebar from './DocSidebar.astro';
+import TableOfContents from './TableOfContents.astro';
+import {groups, href, neighbors, type DocPage} from '../catalog';
+import {ui, type Lang} from '../i18n';
+import '../styles/docs.css';
 
 interface Props {
   lang: Lang;

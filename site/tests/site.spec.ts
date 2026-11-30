@@ -6,25 +6,18 @@ test.afterEach(async ({page}) => {
 });
 
 const {base} = deployment();
-const enHome = `${base}en/`;
+const enHome = base;
 const zhHome = `${base}zh/`;
-const enDocs = `${base}en/docs/`;
+const enDocs = `${base}docs/`;
 const zhDocs = `${base}zh/docs/`;
-const enOverview = `${base}en/start/overview/`;
-const enQuickStart = `${base}en/start/quick-start/`;
+const enOverview = `${base}start/overview/`;
+const enQuickStart = `${base}start/quick-start/`;
 const zhQuickStart = `${base}zh/start/quick-start/`;
-
-test('root redirects to English by default and supports ?lang=zh', async ({page}) => {
-  await page.goto(base);
-  await expect(page).toHaveURL(enHome);
-  await expect(page.locator('html')).toHaveAttribute('data-lang', 'en');
-  await page.goto(`${base}?lang=zh`);
-  await expect(page).toHaveURL(zhHome);
-  await expect(page.locator('html')).toHaveAttribute('data-lang', 'zh');
-});
 
 test('homepage uses the query model and three-backend content', async ({page}) => {
   await page.goto(enHome);
+  await expect(page).toHaveURL(enHome);
+  await expect(page.locator('html')).toHaveAttribute('data-lang', 'en');
   await expect(page.getByRole('heading', {level: 1, name: 'SiftQuery'})).toBeVisible();
   await expect(page.locator('#compiler')).toContainText('Simple params in, safe SQL out');
   await expect(page.locator('#compiler .param-map-row')).toHaveCount(4);
@@ -93,7 +86,7 @@ test('full-text search finds English body content and a Chinese result after swi
   await page.getByRole('button', {name: 'Search', exact: true}).click();
   const dialog = page.getByRole('dialog', {name: 'Search docs'});
   await dialog.getByRole('searchbox').fill('SearchParams');
-  await expect(dialog.locator('a[href*="/en/production/transport-and-cache/"]')).toBeVisible();
+  await expect(dialog.locator('a[href*="/production/transport-and-cache/"]')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('link', {name: 'Switch to Chinese'}).click();
   await expect(page).toHaveURL(zhHome);
@@ -113,7 +106,7 @@ test('search shows an empty state', async ({page}) => {
   await expect(page.getByText('No matching documentation.', {exact: true})).toBeVisible();
 });
 
-test('theme persists and language switcher links between /en and /zh sites', async ({page}) => {
+test('theme persists and language switcher links between root EN and /zh sites', async ({page}) => {
   await page.goto(enHome);
   const root = page.locator('html');
   const before = await root.getAttribute('data-theme');
@@ -147,17 +140,17 @@ test('Chinese guides and the complete reference render', async ({page}) => {
 test('docs sidebar preserves scroll position across navigation', async ({page}, info) => {
   test.skip(info.project.name === 'mobile', 'Desktop sticky sidebar only');
   await page.setViewportSize({width: 1280, height: 640});
-  await page.goto(`${base}en/backends/backend-selection/`);
+  await page.goto(`${base}backends/backend-selection/`);
   const sidebar = page.locator('#docs-sidebar');
   await sidebar.evaluate(node => { node.scrollTop = 260; });
-  await sidebar.locator('a[href$="/en/backends/release/"]').click();
-  await expect(page).toHaveURL(`${base}en/backends/release/`);
+  await sidebar.locator('a[href$="/backends/release/"]').click();
+  await expect(page).toHaveURL(`${base}backends/release/`);
   const afterTop = await page.locator('#docs-sidebar').evaluate(node => node.scrollTop);
   expect(afterTop).toBeGreaterThan(100);
 });
 
 test('English guide links open the complete Chinese contract', async ({page}) => {
-  await page.goto(`${base}en/query/protocol/`);
+  await page.goto(`${base}query/protocol/`);
   await page.locator('.prose').getByRole('link', {name: 'complete Chinese contract'}).click();
   await expect(page).toHaveURL(`${base}zh/query/protocol/`);
   await expect(page.locator('html')).toHaveAttribute('data-lang', 'zh');

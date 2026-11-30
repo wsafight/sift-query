@@ -4,7 +4,7 @@ import {ui, type Lang} from '../i18n';
 interface Props { lang: Lang; }
 const {lang} = Astro.props;
 const text = ui[lang];
-const pagefindUrl = `${import.meta.env.BASE_URL}${lang}/pagefind/pagefind.js`;
+const pagefindUrl = `${import.meta.env.BASE_URL}${lang === 'zh' ? 'zh/' : ''}pagefind/pagefind.js`;
 ---
 <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title" data-pagefind-url={pagefindUrl}>
   <form class="search-panel" method="dialog" data-search-root>

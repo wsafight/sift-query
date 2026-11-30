@@ -14,17 +14,14 @@ import ShieldCheck from '@lucide/astro/icons/shield-check';
 import Sparkles from '@lucide/astro/icons/sparkles';
 import TerminalSquare from '@lucide/astro/icons/square-terminal';
 import {Code} from 'astro:components';
-import Base from '../../layouts/Base.astro';
-import BracketLink from '../../components/BracketLink.astro';
-import {href, siteVersion} from '../../catalog';
-import {langs, pagesMeta, ui, type Lang} from '../../i18n';
-import '../../styles/home.css';
+import Base from '../layouts/Base.astro';
+import BracketLink from './BracketLink.astro';
+import {href, siteVersion} from '../catalog';
+import {pagesMeta, ui, type Lang} from '../i18n';
+import '../styles/home.css';
 
-export function getStaticPaths() {
-  return langs.map(lang => ({params: {lang}}));
-}
-
-const lang = Astro.params.lang as Lang;
+interface Props { lang: Lang; }
+const {lang} = Astro.props;
 const isZh = lang === 'zh';
 const text = ui[lang];
 const startHref = href(lang, 'start/quick-start');

@@ -23,8 +23,9 @@ export function resolveLink(url, file) {
   const page = pageBySource.get(target);
   if (page) {
     const lang = page.translation === target ? 'zh' : 'en';
+    const prefix = lang === 'zh' ? '/zh' : '';
     const suffix = hash ? `#${hash}` : '';
-    return `${base}/${lang}/${page.slug}/${suffix}`;
+    return `${base}${prefix}/${page.slug}/${suffix}`;
   }
   const beanDocs = 'reference/bean-searcher-dev/bean-searcher-doc/docs/zh/';
   if (target.startsWith(beanDocs)) {

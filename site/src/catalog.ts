@@ -6,8 +6,11 @@ export {groups, pages, siteVersion};
 export type DocGroup = (typeof groups)[number];
 export type DocPage = (typeof pages)[number];
 
-export const href = (lang: Lang, slug = '') =>
-  `${import.meta.env.BASE_URL.replace(/\/$/, '')}/${lang}/${slug ? `${slug}/` : ''}`;
+export const href = (lang: Lang, slug = '') => {
+  const root = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const prefix = lang === 'zh' ? '/zh' : '';
+  return `${root}${prefix}/${slug ? `${slug}/` : ''}`;
+};
 
 export const groupedPages = groups.map(group => ({
   ...group,

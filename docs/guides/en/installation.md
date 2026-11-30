@@ -1,6 +1,6 @@
 # Installation
 
-SiftQuery 0.3.1 is published on [crates.io](https://crates.io/crates/sift-query). Use Rust **1.95.0 or newer**. The SQLx integration uses **0.9**.
+SiftQuery 0.4.0 is published on [crates.io](https://crates.io/crates/sift-query). Use Rust **1.95.0 or newer**. The SQLx integration uses **0.9**.
 
 ## Install for SQLite
 
@@ -8,7 +8,7 @@ Create a binary project with `cargo new sift-demo`, then add these dependencies 
 
 ```toml
 [dependencies]
-sift-query = { version = "0.3.1", default-features = false, features = ["sqlite", "serde"] }
+sift-query = { version = "0.4.0", default-features = false, features = ["sqlite", "serde"] }
 sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio", "macros"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```

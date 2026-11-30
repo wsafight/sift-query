@@ -1,5 +1,20 @@
 # 变更记录
 
+## 0.4.0 — 2026-11-30
+
+### 新增
+
+- **PostgreSQL 计划器与估算计数策略**：新增 `CountStrategy::Planned`（通过 PostgreSQL `EXPLAIN (FORMAT JSON)` 读取 `Plan Rows`，不执行 `COUNT(*)`）与 `CountStrategy::Estimated { threshold }`（估算行数不超过 `threshold` 时执行精确 `COUNT(*)`，超过时返回计划器估算值）。
+- **双向、绑定过滤指纹的游标分页**：
+  - 新增 `CursorDirection`（`Forward` / `Backward`）及 v2 签名游标格式（`CursorCodec::encode_with_options`、`CursorCodec::decode_with_filter`），在游标中绑定确定性的 64 位 `PredicateArena::fingerprint()`。变更筛选条件并复用旧游标会在访问数据库前即被拒绝；历史 v1 游标仍可兼容解码。
+  - 在 PostgreSQL、MySQL/MariaDB 与 SQLite 后端的 `CursorPage`（`search_cursor`、`search_map_cursor`、`search_as_cursor`）新增 `prev_cursor` 与 `has_prev`（提供 `CursorPage::with_prev`），并新增 `QueryBuilder::cursor_first` 与 `QueryBuilder::cursor_before`。
+- **MySQL / SQLite 便携分面与数值分桶**：通过 `sift-query-sqlx-common` 为 `MySqlSiftQuery` 与 `SqliteSiftQuery` 新增 `facets`（支持 `excluding_self_filter()` 析取分面，同时保留 `base_where` 与 `ServerScope`）与 `numeric_buckets`。
+- **时间序列分桶缺口补零**：在 `chrono` feature 下新增 `TimeBucketRequest::with_fill_missing(start, end)` 与 `apply_fill_missing`（上限 1,000 桶），覆盖 `hour`/`day`/`week`/`month` 粒度并保留显式 `"null"` 桶。
+- **有界双查询关联预加载**：在 `sift-query-sqlx-common` 新增并由 `sift-query` 重导出 `RelationEnricher`、`RelationLoader`、`RelationCardinality`（`BelongsTo` / `HasMany { max_items_per_key }`）与 `MissingRelationPolicy`，在不扭曲 `COUNT(*)` 与游标分页的前提下完成批量关联预加载。
+- **Google AIP-160 过滤解析器（`aip160` feature）**：新增 `sift_query::aip160::parse::<E>(input, &policy)`，支持有界 AIP-160 子集（`=`、`!=`、`<`、`<=`、`>`、`>=`、`:`、`AND`/隐式与、`OR`、`NOT`/`-`、括号分组与引号字面量），经由 `ParamParser` 统一校验。
+- **`utoipa` OpenAPI 3.1 集成（`utoipa` feature）**：新增 `metadata::utoipa_parameters`、`metadata::utoipa_request_body` 与 `metadata::apply_to_operation`，可直接接入 Swagger/OpenAPI 文档生成。
+- **TypeScript `@sift-query/client` 与前端适配器**：完善 `clients/package.json` 的 npm 导出与 `sift-query-gen` CLI，并新增零依赖 TanStack Table（`clients/tanstack-table.ts`）与 Refine DataProvider（`clients/refine.ts`）适配器。
+
 ## 0.3.1 — 2026-11-30
 
 ### 新增

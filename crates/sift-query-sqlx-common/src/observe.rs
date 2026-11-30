@@ -12,6 +12,7 @@ use sift_query_core::SearchEntity;
 use tracing::Instrument;
 
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct QueryObservation {
     pub entity: &'static str,
     pub operation: &'static str,
@@ -19,6 +20,27 @@ pub struct QueryObservation {
     pub rows_returned: usize,
     pub outcome: &'static str,
     pub slow: bool,
+}
+
+impl QueryObservation {
+    #[must_use]
+    pub const fn new(
+        entity: &'static str,
+        operation: &'static str,
+        duration: Duration,
+        rows_returned: usize,
+        outcome: &'static str,
+        slow: bool,
+    ) -> Self {
+        Self {
+            entity,
+            operation,
+            duration,
+            rows_returned,
+            outcome,
+            slow,
+        }
+    }
 }
 
 pub trait QueryObserver: Send + Sync {

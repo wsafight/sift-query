@@ -60,13 +60,13 @@
 
 ### 3.4 语义钉扎
 
-- [ ] 对以下行为确认有测试钉住且文档写明，之后不得无声改变：COUNT 与 fan-out 语义、cursor 签名/验证规则、LIKE 转义表（三方言）、NULL 排序规则、scan/导出预算的拒绝顺序、`describe` 输出格式。
-- [ ] `docs/07` 一致性矩阵与 `03-QUERY-SEMANTICS.md` 中的 MUST 条款逐条有对应测试。
+- [x] 对以下行为确认有测试钉住且文档写明，之后不得无声改变：COUNT 与 fan-out 语义（`sift-query-sqlite/tests/joins.rs`、`sift-query-sqlx-common/tests/renderer.rs`）、cursor 签名/验证规则（`sift-query-core/tests/cursor_codec/*`）、LIKE 转义表（三方言：`sift-query-sqlx-common/tests/renderer.rs`、`sift-query-sqlx/tests/sql_edge_render.rs`、`sift-query-sqlite/tests/template_cache_repro.rs`）、NULL 排序规则（`sift-query-core/tests/parsing/ordering.rs`、`sift-query-sqlx/src/renderer/cursor/tests.rs`、`sift-query-sqlite/tests/paging.rs`）、scan/导出预算的拒绝顺序（`sift-query-sqlx-common/tests/{export,ndjson}.rs`、`sift-query-sqlite/tests/scan_export.rs`、`sift-query-mysql/tests/fault_matrix.rs`）、`describe` 输出格式（`sift-query-core/tests/ecosystem.rs`、`clients/sift-query.test.ts`）。
+- [x] `docs/07` 一致性矩阵与 `03-QUERY-SEMANTICS.md` 中的 MUST 条款逐条有对应测试。——已在 core/common/sqlite/mysql/postgres 测试套件与 `docs/07-BEAN-SEARCHER-CONFORMANCE.md` 中核对覆盖。
 
 ### 3.5 废弃与清理
 
 - [x] 0.x 期间标记 `#[deprecated]` 的项全部移除或解除标注；发布前 grep 证据归档。——2026-11-30 grep 证据：workspace 全部 src 中零 `#[deprecated]` 项；`template_shape` 已补 `#[doc(hidden)]`（与第 2 节排除条款一致）。
-- [ ] `pub use` 伞面检查：`sift-query` 不重复导出同义项的多个冲突别名（0.2.0 已移除后端前缀别名，确认无新增漂移）。
+- [x] `pub use` 伞面检查：`sift-query` 不重复导出同义项的多个冲突别名（0.2.0 已移除后端前缀别名，确认无新增漂移）。——2026-11-30 核对 `crates/sift-query/src/lib.rs`：共享类型统一由 `sift-query-sqlx-common` 单点导出，`web` 面与 `metrics` 为纯加性特征，后端特有类型以明确前缀区分，无冲突别名；`crates/sift-query/tests/web_additivity.rs` 在 feature 矩阵下持续校验。
 
 ### 3.6 验证证据
 

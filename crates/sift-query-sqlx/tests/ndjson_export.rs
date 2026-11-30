@@ -15,18 +15,18 @@ fn row(pairs: &[(&str, RowValue)]) -> RowMap {
 
 #[tokio::test]
 async fn pg_ndjson_exporter_writes_pages_and_enforces_limits() {
-    let page = Page {
-        data: vec![
+    let page = Page::new(
+        vec![
             row(&[
                 ("id", RowValue::I64(1)),
                 ("name", RowValue::Text("a\"b".to_owned())),
             ]),
             row(&[("id", RowValue::I64(2)), ("name", RowValue::Null)]),
         ],
-        total_count: 2,
-        summaries: Vec::new(),
-        next_cursor: None,
-    };
+        2,
+        Vec::new(),
+        None,
+    );
 
     let exporter = NdjsonExporter::new(NdjsonExportPolicy::default())
         .with_concurrency(2)
@@ -84,17 +84,17 @@ async fn pg_ndjson_exporter_serializes_postgres_types() {
 
     let range = sift_query_core::Int8Range::new(Bound::Included(1), Bound::Included(5)).unwrap();
     let net: ipnet::IpNet = "192.168.1.0/24".parse().unwrap();
-    let page = Page {
-        data: vec![row(&[
+    let page = Page::new(
+        vec![row(&[
             ("arr_i64", RowValue::ArrayI64(vec![Some(10), None])),
             ("arr_txt", RowValue::ArrayText(vec![Some("hi".to_owned())])),
             ("range", RowValue::Int8Range(range)),
             ("net", RowValue::Network(net)),
         ])],
-        total_count: 1,
-        summaries: Vec::new(),
-        next_cursor: None,
-    };
+        1,
+        Vec::new(),
+        None,
+    );
     let exporter = NdjsonExporter::new(NdjsonExportPolicy::default());
     let mut out = Vec::new();
     let written = exporter.write_page(&mut out, &page).await.unwrap();

@@ -145,12 +145,7 @@ impl PgSiftQuery {
                 let (_, (total_count, summaries)) =
                     finish_statement_err(connection, cluster_result, TimeoutStage::ClusterQuery)
                         .await?;
-                Ok(Page {
-                    data,
-                    total_count,
-                    summaries,
-                    next_cursor: None,
-                })
+                Ok(Page::new(data, total_count, summaries, None))
             }
             ExecutionStrategy::ParallelBestEffort if list.is_some() => {
                 let permit = timeout_at(deadline, self.parallel_gate.acquire())
@@ -184,23 +179,13 @@ impl PgSiftQuery {
                 let result = futures_util::future::try_join(list_future, cluster_future).await;
                 drop(permit);
                 let (data, (total_count, summaries)) = result?;
-                Ok(Page {
-                    data,
-                    total_count,
-                    summaries,
-                    next_cursor: None,
-                })
+                Ok(Page::new(data, total_count, summaries, None))
             }
             ExecutionStrategy::ParallelBestEffort => {
                 let connection = self.acquire(deadline).await?;
                 let (_, (total_count, summaries)) =
                     fetch_cluster(connection, cluster, options, E::META, deadline).await?;
-                Ok(Page {
-                    data: Vec::new(),
-                    total_count,
-                    summaries,
-                    next_cursor: None,
-                })
+                Ok(Page::new(Vec::new(), total_count, summaries, None))
             }
             ExecutionStrategy::Snapshot(isolation) => {
                 let mut connection = self.acquire(deadline).await?;
@@ -225,12 +210,7 @@ impl PgSiftQuery {
                 let (total_count, summaries) = cluster_result?;
                 let mut connection = commit(connection, deadline).await?;
                 connection.return_to_pool().await;
-                Ok(Page {
-                    data,
-                    total_count,
-                    summaries,
-                    next_cursor: None,
-                })
+                Ok(Page::new(data, total_count, summaries, None))
             }
         }
     }

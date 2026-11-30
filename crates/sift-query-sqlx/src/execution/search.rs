@@ -43,11 +43,7 @@ impl PgSiftQuery {
                 } else {
                     None
                 };
-                Ok(CursorPage {
-                    data,
-                    next_cursor,
-                    has_more,
-                })
+                Ok(CursorPage::new(data, next_cursor, has_more))
             },
             |page| page.data.len(),
         )
@@ -105,19 +101,10 @@ impl PgSiftQuery {
                     .enrich_page(
                         E::META.entity_name,
                         "search_map_cursor",
-                        Page {
-                            data,
-                            total_count: -1,
-                            summaries: Vec::new(),
-                            next_cursor: next_cursor.clone(),
-                        },
+                        Page::new(data, -1, Vec::new(), next_cursor.clone()),
                     )
                     .await?;
-                Ok(CursorPage {
-                    data: page.data,
-                    next_cursor,
-                    has_more,
-                })
+                Ok(CursorPage::new(page.data, next_cursor, has_more))
             },
             |page| page.data.len(),
         )

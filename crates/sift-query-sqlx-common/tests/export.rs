@@ -93,15 +93,15 @@ fn resolve_export_columns_validates_label_sources_against_entity_fields() {
 
 #[tokio::test]
 async fn write_csv_page_enforces_row_and_policy_budgets() {
-    let page = Page {
-        data: vec![
+    let page = Page::new(
+        vec![
             row(&[("id", RowValue::I64(1))]),
             row(&[("id", RowValue::I64(2))]),
         ],
-        total_count: 2,
-        summaries: Vec::new(),
-        next_cursor: None,
-    };
+        2,
+        Vec::new(),
+        None,
+    );
     let columns = [CsvColumn::new("id", "id")];
     let tight = policy().with_max_rows(1);
     let mut out = Vec::new();
@@ -123,12 +123,7 @@ async fn write_csv_page_enforces_row_and_policy_budgets() {
 
 #[tokio::test]
 async fn write_csv_page_writes_header_and_rows() {
-    let page = Page {
-        data: vec![row(&[("id", RowValue::I64(3))])],
-        total_count: 1,
-        summaries: Vec::new(),
-        next_cursor: None,
-    };
+    let page = Page::new(vec![row(&[("id", RowValue::I64(3))])], 1, Vec::new(), None);
     let columns = [CsvColumn::new("id", "Order ID")];
     let mut out = Vec::new();
     let count = write_csv_page(policy(), &columns, None, &mut out, &page)

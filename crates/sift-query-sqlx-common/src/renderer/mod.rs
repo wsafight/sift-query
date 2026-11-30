@@ -45,11 +45,29 @@ pub struct RenderedQuery {
 
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct SummaryValue {
     pub field: &'static str,
     pub function: AggregateFn,
     pub value_type: ValueType,
     pub value: Option<sift_query_core::RowValue>,
+}
+
+impl SummaryValue {
+    #[must_use]
+    pub fn new(
+        field: &'static str,
+        function: AggregateFn,
+        value_type: ValueType,
+        value: Option<sift_query_core::RowValue>,
+    ) -> Self {
+        Self {
+            field,
+            function,
+            value_type,
+            value,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

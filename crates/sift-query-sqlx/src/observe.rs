@@ -156,14 +156,14 @@ impl Drop for ObservationGuard {
             tracing::warn!(parent: &self.span, "slow SiftQuery operation");
         }
         if let Some(observer) = &self.observer {
-            let observation = QueryObservation {
-                entity: self.entity,
-                operation: self.operation,
+            let observation = QueryObservation::new(
+                self.entity,
+                self.operation,
                 duration,
-                rows_returned: self.rows,
-                outcome: self.outcome,
+                self.rows,
+                self.outcome,
                 slow,
-            };
+            );
             if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 observer.completed(&observation);
             }))

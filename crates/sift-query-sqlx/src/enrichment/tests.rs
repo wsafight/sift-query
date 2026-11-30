@@ -193,16 +193,7 @@ async fn page_enrichers_cannot_change_database_metadata() {
     extensions.push_page_enricher(std::sync::Arc::new(Corrupt));
     assert!(
         extensions
-            .enrich_page(
-                "Entity",
-                "search_map",
-                Page {
-                    data: Vec::new(),
-                    total_count: 0,
-                    summaries: Vec::new(),
-                    next_cursor: None
-                }
-            )
+            .enrich_page("Entity", "search_map", Page::empty())
             .await
             .is_err()
     );

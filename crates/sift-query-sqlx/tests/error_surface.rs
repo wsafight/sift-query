@@ -40,10 +40,7 @@ fn error_variants_map_to_stable_status_and_code_pairs() {
         ),
         (PgSearchError::ScanQueueFull, 503, "service_unavailable"),
         (
-            PgSearchError::Decode(DecodeError {
-                column: "id".to_owned(),
-                reason: "bad".to_owned(),
-            }),
+            PgSearchError::Decode(DecodeError::new("id", "bad")),
             500,
             "query_failed",
         ),
@@ -58,10 +55,7 @@ fn error_variants_map_to_stable_status_and_code_pairs() {
 #[test]
 fn public_error_bodies_contain_only_the_machine_code() {
     let sensitive = "user-secret-value";
-    let error = PgSearchError::Decode(DecodeError {
-        column: sensitive.to_owned(),
-        reason: sensitive.to_owned(),
-    });
+    let error = PgSearchError::Decode(DecodeError::new(sensitive, sensitive));
     let body = public_error(&error).body();
     assert_eq!(body, "{\"error\":{\"code\":\"query_failed\"}}");
     assert!(!body.contains(sensitive));

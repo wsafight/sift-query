@@ -20,11 +20,11 @@ SiftQuery 是面向 Rust 与 SQLx 的类型化、参数驱动只读查询库。�
 
 ## 安装
 
-当前 **0.2.0** 已发布至 [crates.io](https://crates.io/crates/sift-query)（最低 Rust 版本 **1.95.0**，SQLx **0.9**，pre-1.0 API）。
+当前 **0.3.0** 已发布至 [crates.io](https://crates.io/crates/sift-query)（最低 Rust 版本 **1.95.0**，SQLx **0.9**，pre-1.0 API）。
 
 ```toml
 [dependencies]
-sift-query = { version = "0.2.0", default-features = false, features = ["postgres", "serde"] }
+sift-query = { version = "0.3.0", default-features = false, features = ["postgres", "serde"] }
 sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio", "macros"] }
 ```
 

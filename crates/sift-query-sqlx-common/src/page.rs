@@ -3,6 +3,7 @@ use crate::SummaryValue;
 /// A page returned by a list query and its optional aggregate metadata.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct Page<T> {
     pub data: Vec<T>,
     pub total_count: i64,
@@ -11,6 +12,22 @@ pub struct Page<T> {
 }
 
 impl<T> Page<T> {
+    /// Creates a page from its component fields.
+    #[must_use]
+    pub fn new(
+        data: Vec<T>,
+        total_count: i64,
+        summaries: Vec<SummaryValue>,
+        next_cursor: Option<String>,
+    ) -> Self {
+        Self {
+            data,
+            total_count,
+            summaries,
+            next_cursor,
+        }
+    }
+
     /// Creates an empty page with the same metadata contract as a successful
     /// zero-row query.
     #[must_use]
@@ -27,6 +44,7 @@ impl<T> Page<T> {
 /// A cursor page fetched without executing a count or cluster query.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct CursorPage<T> {
     pub data: Vec<T>,
     pub next_cursor: Option<String>,
@@ -34,6 +52,16 @@ pub struct CursorPage<T> {
 }
 
 impl<T> CursorPage<T> {
+    /// Creates a cursor page from its component fields.
+    #[must_use]
+    pub fn new(data: Vec<T>, next_cursor: Option<String>, has_more: bool) -> Self {
+        Self {
+            data,
+            next_cursor,
+            has_more,
+        }
+    }
+
     /// Creates an empty cursor page. An empty page never has a continuation.
     #[must_use]
     pub fn empty() -> Self {

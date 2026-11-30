@@ -191,16 +191,32 @@ impl<E: SearchEntity> BucketRequest<E> {
 
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct BucketEntry {
     pub label: String,
     pub count: i64,
 }
 
+impl BucketEntry {
+    #[must_use]
+    pub fn new(label: String, count: i64) -> Self {
+        Self { label, count }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct BucketResult {
     pub field: &'static str,
     pub buckets: Vec<BucketEntry>,
+}
+
+impl BucketResult {
+    #[must_use]
+    pub fn new(field: &'static str, buckets: Vec<BucketEntry>) -> Self {
+        Self { field, buckets }
+    }
 }
 
 fn scalar_lt(left: &ScalarValue, right: &ScalarValue) -> bool {

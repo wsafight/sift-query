@@ -30,7 +30,7 @@ futures-util.workspace = true
 indexmap.workspace = true
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-sift-query-core = { version = "0.2.0", path = "../sift-query-core" }
+sift-query-core = { version = "0.3.0", path = "../sift-query-core" }
 sift-query-sqlx-common.workspace = true
 sqlx = { workspace = true, features = ["runtime-tokio", "sqlite-bundled"] }
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
@@ -38,8 +38,8 @@ uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
 metrics = "0.24"
-sift-query-core = { version = "0.2.0", path = "../sift-query-core" }
-sift-query-derive = { version = "0.2.0", path = "../sift-query-derive" }
+sift-query-core = { version = "0.3.0", path = "../sift-query-core" }
+sift-query-derive = { version = "0.3.0", path = "../sift-query-derive" }
 sqlx = { workspace = true, features = ["runtime-tokio", "sqlite-bundled", "macros"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 

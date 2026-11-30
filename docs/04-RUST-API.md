@@ -1011,7 +1011,7 @@ PostgreSQL 还提供以下运维和分析入口：
 公开结构体的三分类合同：
 
 1. **配置面**（上表）：`#[non_exhaustive]` + builder，已完成。
-2. **结果/报告面**（`Page`、`CursorPage`、`BucketEntry`、`BucketResult`、`FacetResult`、`QueryObservation`、`SchemaValidationReport`、`QueryDiagnosticReport`、`ShapeCacheStats`、`DecodeError` 等引擎输出）：用户读取、不构造；1.0 前统一补 `#[non_exhaustive]`（门禁项），新增输出字段在 minor 版本完成。
+2. **结果/报告面**（`Page`、`CursorPage`、`SummaryValue`、`BucketEntry`、`BucketResult`、`FacetBucket`、`FacetResult`、`FacetPage`、`FacetResultSet`、`QueryObservation`、`PublicError`、`ParamDiagnostic`、`SchemaColumnReport`、`SchemaValidationReport`、`SchemaValidationError`、`QueryDiagnosticReport`、`DiagnosticStage`、`IndexAdvice`、`ShapeCacheStats`、`DecodeError`）：已统一标注 `#[non_exhaustive]`，跨 crate/测试构造通过显式 `::new(...)` 或 `::empty()` 完成，新增输出字段在 1.0 后 minor 版本完成。
 3. **宏产物元数据**（`EntityMeta`、`FieldMeta`、`OrderMeta`、`ProjectionField` 等）：由 derive 宏在同版本内构造，视为封闭内部合同；宏与 core 锁步发布，新增元数据字段不算破坏性变更，但下游手写这些结构体不受支持。
 
 ## 附录 C：第三方类型泄漏清单与 SemVer 策略（2026-11-30）

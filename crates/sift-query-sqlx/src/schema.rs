@@ -18,6 +18,7 @@ pub enum SchemaValidationTarget {
 
 /// Successful result from [`PgSiftQuery::validate_schema`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SchemaColumnReport {
     pub alias: String,
     pub expected_type: ValueType,
@@ -27,6 +28,7 @@ pub struct SchemaColumnReport {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SchemaValidationReport {
     pub entity: &'static str,
     pub target: SchemaValidationTarget,

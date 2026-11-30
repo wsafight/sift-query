@@ -20,13 +20,25 @@ pub enum RenderError {
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[error("failed to decode column {column}: {reason}")]
+#[non_exhaustive]
 pub struct DecodeError {
     pub column: String,
     pub reason: String,
 }
 
+impl DecodeError {
+    #[must_use]
+    pub fn new(column: impl Into<String>, reason: impl Into<String>) -> Self {
+        Self {
+            column: column.into(),
+            reason: reason.into(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[error("schema result contract failed for {entity}: {details}")]
+#[non_exhaustive]
 pub struct SchemaValidationError {
     pub entity: &'static str,
     pub details: String,

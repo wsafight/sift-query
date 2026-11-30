@@ -1,6 +1,10 @@
 # 变更记录
 
-## Unreleased
+## 0.3.0 — 2026-11-30
+
+### 破坏性变更
+
+- **1.0 API 稳定性门禁**：完成公开枚举穷尽性审计；为所有用户可构造的配置结构体（`QueryLimits`、`ParamNames`、`ScopeLimits`、`ScanPolicy`、`CsvExportPolicy`、`NdjsonExportPolicy`、`SearchParamConfig`、`PgExecutionPolicy`、`MySqlExecutionPolicy`、`SqliteExecutionPolicy`）添加 `#[non_exhaustive]` 与 `with_*` builder；为所有引擎输出/报告结构体（`Page`、`CursorPage`、`SummaryValue`、`BucketEntry`、`BucketResult`、`FacetBucket`、`FacetResult`、`FacetPage`、`FacetResultSet`、`QueryObservation`、`PublicError`、`ParamDiagnostic`、`SchemaColumnReport`、`SchemaValidationReport`、`SchemaValidationError`、`QueryDiagnosticReport`、`DiagnosticStage`、`IndexAdvice`、`ShapeCacheStats`、`DecodeError`）添加 `#[non_exhaustive]` 与显式 `::new(...)` 构造器。
 
 ### 新增
 
@@ -12,7 +16,6 @@
 
 ### 变更
 
-- **1.0 API 稳定性门禁**：完成公开枚举穷尽性审计，并为所有用户可构造的配置结构体（`QueryLimits`、`ParamNames`、`ScopeLimits`、`ScanPolicy`、`CsvExportPolicy`、`NdjsonExportPolicy`、`SearchParamConfig`、`PgExecutionPolicy`、`MySqlExecutionPolicy`、`SqliteExecutionPolicy`）统一添加 `#[non_exhaustive]` 与 `with_*` builder。
 - **Feature 纯加性**：伞包 `web` 导出面与 `metrics` feature 改为纯加性（`sift-query-sqlx-common?/metrics`），避免单独启用时隐式拉入无关后端依赖。
 
 ### 修复

@@ -56,11 +56,7 @@ impl PgSiftQuery {
                 } else {
                     None
                 };
-                Ok(CursorPage {
-                    data,
-                    next_cursor,
-                    has_more,
-                })
+                Ok(CursorPage::new(data, next_cursor, has_more))
             },
             |page| page.data.len(),
         )

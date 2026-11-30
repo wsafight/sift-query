@@ -10,7 +10,7 @@ publish = false
 axum.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-sift-query = { version = "0.2.0", path = "../../crates/sift-query", default-features = false, features = ["sqlite", "axum", "metadata", "serde"] }
+sift-query = { version = "0.3.0", path = "../../crates/sift-query", default-features = false, features = ["sqlite", "axum", "metadata", "serde"] }
 sqlx = { workspace = true, features = ["runtime-tokio", "sqlite", "macros"] }
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread"] }
 

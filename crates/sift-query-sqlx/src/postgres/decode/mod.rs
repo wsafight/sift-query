@@ -46,16 +46,16 @@ pub(crate) fn decode_summaries<E: SearchEntity>(
                     reason: "unknown summary field".to_owned(),
                 })
             })?;
-            summaries.push(SummaryValue {
-                field: field.public_name,
-                function: request.function,
-                value_type: summary_output_type(request.function, request.input_type)?,
-                value: decode_summary(
+            summaries.push(SummaryValue::new(
+                field.public_name,
+                request.function,
+                summary_output_type(request.function, request.input_type)?,
+                decode_summary(
                     row,
                     &format!("sq_{index}"),
                     summary_output_type(request.function, request.input_type)?,
                 )?,
-            });
+            ));
         }
     }
     Ok(summaries)

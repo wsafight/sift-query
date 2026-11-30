@@ -138,12 +138,7 @@ impl PgSiftQuery {
         } else {
             None
         };
-        Ok(Page {
-            data,
-            total_count,
-            summaries,
-            next_cursor,
-        })
+        Ok(Page::new(data, total_count, summaries, next_cursor))
     }
 
     /// Executes a dynamic map page on a caller-owned connection.
@@ -227,12 +222,7 @@ impl PgSiftQuery {
                     .enrich_page(
                         E::META.entity_name,
                         "search_map_on",
-                        Page {
-                            data,
-                            total_count,
-                            summaries,
-                            next_cursor,
-                        },
+                        Page::new(data, total_count, summaries, next_cursor),
                     )
                     .await?)
             },

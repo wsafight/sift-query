@@ -211,12 +211,7 @@ where
         .enrich_page(
             E::META.entity_name,
             operation,
-            Page {
-                data: rows,
-                total_count: 0,
-                summaries: Vec::new(),
-                next_cursor: None,
-            },
+            Page::new(rows, 0, Vec::new(), None),
         )
         .await
         .map_err(PgSearchError::Extension)?;

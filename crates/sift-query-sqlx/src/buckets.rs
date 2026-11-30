@@ -46,10 +46,7 @@ impl PgSiftQuery {
                 if plan.force_empty {
                     return Ok(fields
                         .into_iter()
-                        .map(|field| BucketResult {
-                            field,
-                            buckets: Vec::new(),
-                        })
+                        .map(|field| BucketResult::new(field, Vec::new()))
                         .collect());
                 }
                 let partition = self.extensions.resolve_partition(&plan, "buckets")?;
@@ -85,15 +82,12 @@ impl PgSiftQuery {
                         finish_statement(connection, result, TimeoutStage::ClusterQuery).await?;
                     let mut buckets = Vec::with_capacity(rows.len());
                     for row in rows {
-                        buckets.push(sift_query_core::BucketEntry {
-                            label: row.try_get::<String, _>("sq_bucket")?,
-                            count: row.try_get::<i64, _>("sq_count")?,
-                        });
+                        buckets.push(sift_query_core::BucketEntry::new(
+                            row.try_get::<String, _>("sq_bucket")?,
+                            row.try_get::<i64, _>("sq_count")?,
+                        ));
                     }
-                    output.push(BucketResult {
-                        field: field_name,
-                        buckets,
-                    });
+                    output.push(BucketResult::new(field_name, buckets));
                 }
                 Ok(output)
             },

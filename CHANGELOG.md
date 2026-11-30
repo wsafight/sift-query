@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-11-30
+
+### Breaking Changes
+
+- **1.0-gate API stability**: completed public enum exhaustiveness audit, marked all user-constructible configuration structs (`QueryLimits`, `ParamNames`, `ScopeLimits`, `ScanPolicy`, `CsvExportPolicy`, `NdjsonExportPolicy`, `SearchParamConfig`, `PgExecutionPolicy`, `MySqlExecutionPolicy`, `SqliteExecutionPolicy`) as `#[non_exhaustive]` with `with_*` builder setters, and marked all engine output/report structs (`Page`, `CursorPage`, `SummaryValue`, `BucketEntry`, `BucketResult`, `FacetBucket`, `FacetResult`, `FacetPage`, `FacetResultSet`, `QueryObservation`, `PublicError`, `ParamDiagnostic`, `SchemaColumnReport`, `SchemaValidationReport`, `SchemaValidationError`, `QueryDiagnosticReport`, `DiagnosticStage`, `IndexAdvice`, `ShapeCacheStats`, `DecodeError`) as `#[non_exhaustive]` with explicit `::new(...)` constructors where needed.
 
 ### Added
 
@@ -12,7 +16,6 @@
 
 ### Changed
 
-- **1.0-gate API stability**: completed public enum exhaustiveness audit and marked user-constructible configuration structs (`QueryLimits`, `ParamNames`, `ScopeLimits`, `ScanPolicy`, `CsvExportPolicy`, `NdjsonExportPolicy`, `SearchParamConfig`, `PgExecutionPolicy`, `MySqlExecutionPolicy`, `SqliteExecutionPolicy`) as `#[non_exhaustive]` with `with_*` builder setters.
 - **Feature additivity**: made the umbrella `web` surface and `metrics` feature strictly additive (`sift-query-sqlx-common?/metrics`), so enabling `metrics` alone does not pull in `sqlx-common`.
 
 ### Fixed

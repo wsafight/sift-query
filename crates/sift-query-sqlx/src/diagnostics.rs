@@ -13,12 +13,14 @@ use crate::{PgSearchError, PgSiftQuery, QueryShapeId, TimeoutStage};
 /// A conservative, server-side index hint. It is advisory only and never
 /// creates or changes database indexes.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct IndexAdvice {
     pub field: &'static str,
     pub reason: &'static str,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DiagnosticStage {
     pub phase: &'static str,
     pub shape_id: QueryShapeId,
@@ -27,6 +29,7 @@ pub struct DiagnosticStage {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct QueryDiagnosticReport {
     pub entity: &'static str,
     pub stages: Vec<DiagnosticStage>,

@@ -20,11 +20,11 @@ SiftQuery is a typed, parameter-driven, read-only query library for Rust and SQL
 
 ## Installation
 
-Version **0.2.0** is published on [crates.io](https://crates.io/crates/sift-query) (MSRV **Rust 1.95.0**, SQLx **0.9**, pre-1.0 API).
+Version **0.3.0** is published on [crates.io](https://crates.io/crates/sift-query) (MSRV **Rust 1.95.0**, SQLx **0.9**, pre-1.0 API).
 
 ```toml
 [dependencies]
-sift-query = { version = "0.2.0", default-features = false, features = ["postgres", "serde"] }
+sift-query = { version = "0.3.0", default-features = false, features = ["postgres", "serde"] }
 sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio", "macros"] }
 ```
 

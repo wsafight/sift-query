@@ -71,13 +71,22 @@ impl FacetRequest {
 
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct FacetBucket {
     pub value: RowValue,
     pub count: i64,
 }
 
+impl FacetBucket {
+    #[must_use]
+    pub fn new(value: RowValue, count: i64) -> Self {
+        Self { value, count }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct FacetResult {
     pub field: &'static str,
     pub buckets: Vec<FacetBucket>,
@@ -85,6 +94,15 @@ pub struct FacetResult {
 }
 
 impl FacetResult {
+    #[must_use]
+    pub fn new(field: &'static str, buckets: Vec<FacetBucket>, other_count: i64) -> Self {
+        Self {
+            field,
+            buckets,
+            other_count,
+        }
+    }
+
     #[must_use]
     pub fn empty(field: &'static str) -> Self {
         Self {

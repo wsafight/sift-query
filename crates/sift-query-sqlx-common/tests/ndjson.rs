@@ -129,15 +129,15 @@ async fn write_ndjson_page_enforces_max_rows() {
         .with_max_rows(1)
         .with_timeout(Duration::from_secs(5))
         .with_batch_size(10);
-    let page = Page {
-        data: vec![
+    let page = Page::new(
+        vec![
             row(&[("id", RowValue::I64(1))]),
             row(&[("id", RowValue::I64(2))]),
         ],
-        total_count: 2,
-        summaries: Vec::new(),
-        next_cursor: None,
-    };
+        2,
+        Vec::new(),
+        None,
+    );
     let mut out = Vec::new();
     let result = write_ndjson_page(policy, None, &mut out, &page).await;
     assert!(matches!(
@@ -153,12 +153,7 @@ async fn write_ndjson_page_streams_a_valid_page() {
         .with_max_rows(10)
         .with_timeout(Duration::from_secs(5))
         .with_batch_size(10);
-    let page = Page {
-        data: vec![row(&[("id", RowValue::I64(1))])],
-        total_count: 1,
-        summaries: Vec::new(),
-        next_cursor: None,
-    };
+    let page = Page::new(vec![row(&[("id", RowValue::I64(1))])], 1, Vec::new(), None);
     let mut out = Vec::new();
     let count = write_ndjson_page(policy, None, &mut out, &page)
         .await
@@ -173,12 +168,7 @@ async fn write_ndjson_page_validates_the_policy_first() {
         .with_max_rows(0)
         .with_timeout(Duration::from_secs(5))
         .with_batch_size(10);
-    let page = Page {
-        data: vec![],
-        total_count: 0,
-        summaries: Vec::new(),
-        next_cursor: None,
-    };
+    let page = Page::empty();
     let mut out = Vec::new();
     assert!(matches!(
         write_ndjson_page(bad, None, &mut out, &page).await,
@@ -194,12 +184,7 @@ async fn write_ndjson_page_honours_the_export_limiter() {
         .with_batch_size(10);
     let limiter = ExportLimiter::new(1).unwrap();
     let permit = limiter.acquire().await.unwrap();
-    let page = Page {
-        data: vec![row(&[("id", RowValue::I64(1))])],
-        total_count: 1,
-        summaries: Vec::new(),
-        next_cursor: None,
-    };
+    let page = Page::new(vec![row(&[("id", RowValue::I64(1))])], 1, Vec::new(), None);
     let mut out = Vec::new();
     let result = write_ndjson_page(policy, Some(&limiter), &mut out, &page).await;
     assert!(matches!(result, Err(SearchError::Timeout(_))));

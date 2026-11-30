@@ -26,28 +26,15 @@ impl PublicErrorMapping for PgSearchError {
                 WebError::from(ParamError::QueryTooLong).0
             }
             PgSearchError::Param(_) | PgSearchError::Plan(sift_query_core::PlanError::Param(_)) => {
-                PublicError {
-                    status: 400,
-                    code: "invalid_query",
-                }
+                PublicError::new(400, "invalid_query")
             }
             PgSearchError::Timeout(_)
-            | PgSearchError::Extension(crate::ExtensionError::LabelTimeout) => PublicError {
-                status: 504,
-                code: "query_timeout",
-            },
-            PgSearchError::ScanLimitExceeded { .. } => PublicError {
-                status: 413,
-                code: "scan_limit_exceeded",
-            },
-            PgSearchError::ScanQueueFull => PublicError {
-                status: 503,
-                code: "service_unavailable",
-            },
-            _ => PublicError {
-                status: 500,
-                code: "query_failed",
-            },
+            | PgSearchError::Extension(crate::ExtensionError::LabelTimeout) => {
+                PublicError::new(504, "query_timeout")
+            }
+            PgSearchError::ScanLimitExceeded { .. } => PublicError::new(413, "scan_limit_exceeded"),
+            PgSearchError::ScanQueueFull => PublicError::new(503, "service_unavailable"),
+            _ => PublicError::new(500, "query_failed"),
         }
     }
 
@@ -59,12 +46,7 @@ impl PublicErrorMapping for PgSearchError {
             }
             other => {
                 let public = other.public_error();
-                ParamDiagnostic {
-                    status: public.status,
-                    code: public.code,
-                    reason: public.code,
-                    field: None,
-                }
+                ParamDiagnostic::new(public.status, public.code, public.code, None)
             }
         }
     }

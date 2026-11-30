@@ -315,12 +315,7 @@ impl CsvExporter {
             .enrich_page(
                 E::META.entity_name,
                 operation,
-                crate::Page {
-                    data,
-                    total_count: 0,
-                    summaries: Vec::new(),
-                    next_cursor: None,
-                },
+                crate::Page::new(data, 0, Vec::new(), None),
             )
             .await?;
         write_row_batch(writer, &page.data, columns)

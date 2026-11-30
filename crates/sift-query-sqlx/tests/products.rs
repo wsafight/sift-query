@@ -9,12 +9,7 @@ use std::sync::{
 use std::time::Duration;
 
 fn page(data: Vec<RowMap>) -> Page<RowMap> {
-    Page {
-        data,
-        total_count: 20,
-        summaries: Vec::new(),
-        next_cursor: Some("opaque-cursor".to_owned()),
-    }
+    Page::new(data, 20, Vec::new(), Some("opaque-cursor".to_owned()))
 }
 fn context() -> EnrichContext {
     EnrichContext {

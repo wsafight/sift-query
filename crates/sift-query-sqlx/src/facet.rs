@@ -11,6 +11,7 @@ use crate::{PgSearchError, PgSiftQuery, RowMap, TimeoutStage};
 /// A page plus server-declared facet buckets.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct FacetPage<T> {
     pub page: crate::Page<T>,
     pub facets: Vec<FacetResult>,
@@ -19,6 +20,7 @@ pub struct FacetPage<T> {
 /// Named result wrapper useful when facets are fetched independently.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct FacetResultSet {
     pub facets: Vec<FacetResult>,
 }
@@ -245,11 +247,11 @@ fn decode_facet_rows(
         let count = row.try_get::<i64, _>("sq_count")?;
         total = row.try_get::<i64, _>("sq_total")?;
         represented = represented.saturating_add(count);
-        buckets.push(FacetBucket { value, count });
+        buckets.push(FacetBucket::new(value, count));
     }
-    Ok(FacetResult {
+    Ok(FacetResult::new(
         field,
         buckets,
-        other_count: total.saturating_sub(represented).max(0),
-    })
+        total.saturating_sub(represented).max(0),
+    ))
 }

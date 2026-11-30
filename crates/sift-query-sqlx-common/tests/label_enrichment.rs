@@ -17,12 +17,7 @@ fn row(pairs: &[(&str, RowValue)]) -> RowMap {
 }
 
 fn page(data: Vec<RowMap>) -> Page<RowMap> {
-    Page {
-        data,
-        total_count: 0,
-        summaries: Vec::new(),
-        next_cursor: None,
-    }
+    Page::new(data, 0, Vec::new(), None)
 }
 
 fn context() -> EnrichContext {

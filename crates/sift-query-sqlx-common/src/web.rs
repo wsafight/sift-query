@@ -126,9 +126,17 @@ impl SearchParams {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PublicError {
     pub status: u16,
     pub code: &'static str,
+}
+
+impl PublicError {
+    #[must_use]
+    pub const fn new(status: u16, code: &'static str) -> Self {
+        Self { status, code }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -249,11 +257,29 @@ impl PublicErrorMapping for SearchError {
 /// internal SQL, column names, and raw parameter values are never included.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct ParamDiagnostic {
     pub status: u16,
     pub code: &'static str,
     pub reason: &'static str,
     pub field: Option<String>,
+}
+
+impl ParamDiagnostic {
+    #[must_use]
+    pub fn new(
+        status: u16,
+        code: &'static str,
+        reason: &'static str,
+        field: Option<String>,
+    ) -> Self {
+        Self {
+            status,
+            code,
+            reason,
+            field,
+        }
+    }
 }
 
 #[must_use]

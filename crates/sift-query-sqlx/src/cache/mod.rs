@@ -26,6 +26,7 @@ enum CacheEntry {
 
 /// Cumulative observations for a bounded SQL-shape cache.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ShapeCacheStats {
     pub hits: u64,
     pub misses: u64,

@@ -72,12 +72,7 @@ impl PgSiftQuery {
                 unreachable!()
             }
         };
-        Ok(Page {
-            data,
-            total_count,
-            summaries: Vec::new(),
-            next_cursor: None,
-        })
+        Ok(Page::new(data, total_count, Vec::new(), None))
     }
 
     pub(crate) async fn execute_window_map<E: SearchEntity, F>(
@@ -142,12 +137,7 @@ impl PgSiftQuery {
                 unreachable!()
             }
         };
-        Ok(Page {
-            data,
-            total_count,
-            summaries: Vec::new(),
-            next_cursor: None,
-        })
+        Ok(Page::new(data, total_count, Vec::new(), None))
     }
 }
 

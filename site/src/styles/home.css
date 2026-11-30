@@ -316,6 +316,92 @@
 }
 .section-header.split .section-lede { margin-top: 0; }
 
+/* Param-to-SQL Showcase Table */
+.param-map {
+  margin-bottom: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+.param-map-head,
+.param-map-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.15fr) minmax(0, 1.45fr);
+  gap: 16px;
+  align-items: center;
+  padding: 14px 20px;
+}
+.param-map-head {
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--fg-subtle);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.param-map-row {
+  border-bottom: 1px solid var(--border);
+}
+.param-map-row:last-child { border-bottom: 0; }
+.param-map-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.param-map-in,
+.param-map-out {
+  min-width: 0;
+}
+.param-map-in code {
+  display: block;
+  padding: 7px 10px;
+  border: 1px solid var(--accent-border);
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+.param-map-out {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--code-bg);
+}
+.param-map-out code {
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+.param-map-out small {
+  color: #94a3b8;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+@media (max-width: 900px) {
+  .param-map-head { display: none; }
+  .param-map-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 16px;
+  }
+}
+
 /* Bento Capabilities */
 .bento-grid {
   display: grid;

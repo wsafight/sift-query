@@ -26,7 +26,8 @@ test('root redirects to English by default and supports ?lang=zh', async ({page}
 test('homepage uses the query model and three-backend content', async ({page}) => {
   await page.goto(enHome);
   await expect(page.getByRole('heading', {level: 1, name: 'SiftQuery'})).toBeVisible();
-  await expect(page.locator('#compiler')).toContainText('Describe the boundary');
+  await expect(page.locator('#compiler')).toContainText('Simple params in, safe SQL out');
+  await expect(page.locator('#compiler .param-map-row')).toHaveCount(4);
   await expect(page.locator('#runtime')).toContainText('Useful for the first list');
   await expect(page.locator('.app-preview')).toBeVisible();
   await expect(page.locator('.version-pill')).toContainText('v0.3.0');
@@ -121,7 +122,7 @@ test('theme persists and language switcher links between /en and /zh sites', asy
   await page.getByRole('link', {name: 'Switch to Chinese'}).click();
   await expect(page).toHaveURL(zhHome);
   await expect(root).toHaveAttribute('data-lang', 'zh');
-  await expect(page.locator('.hero-statement')).toContainText('声明查询模型');
+  await expect(page.locator('.hero-statement')).toContainText('传入简单查询参数');
   await page.goto(zhQuickStart);
   await expect(root).toHaveAttribute('data-lang', 'zh');
   await page.getByRole('link', {name: 'Switch to English'}).click();

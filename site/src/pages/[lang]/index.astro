@@ -31,6 +31,33 @@ const startHref = href(lang, 'start/quick-start');
 const docsHref = href(lang, 'docs');
 const installCmd = 'cargo add sift-query --no-default-features -F sqlite,serde';
 
+const paramExamples = [
+  {
+    label: isZh ? '前缀 / 模糊筛选' : 'Prefix / Fuzzy filter',
+    param: '?name=Alice&name-op=sw',
+    sql: 'WHERE "name" LIKE $1 ESCAPE \'\\\'',
+    bind: '$1 = "Alice%"',
+  },
+  {
+    label: isZh ? '区间范围查询' : 'Range / Between',
+    param: '?age=18&age=30&age-op=bt',
+    sql: 'WHERE "age" BETWEEN $1 AND $2',
+    bind: '$1 = 18, $2 = 30',
+  },
+  {
+    label: isZh ? '多值 IN + 排序分页' : 'IN list + Sort & Page',
+    param: '?status=paid&status=shipped&status-op=il&sort=id:desc&size=20',
+    sql: 'WHERE "status" IN ($1, $2) ORDER BY "id" DESC LIMIT $3 OFFSET $4',
+    bind: '$1 = "paid", $2 = "shipped", $3 = 20, $4 = 0',
+  },
+  {
+    label: isZh ? '列表 + 统计汇总' : 'List + Summary totals',
+    param: '?status=paid&summary=amount:sum',
+    sql: 'SELECT COUNT(*), SUM("amount") FROM "orders" WHERE "status" = $1',
+    bind: '$1 = "paid" → Page { rows, total, summary }',
+  },
+];
+
 const capabilities = [
   {
     icon: ShieldCheck,
@@ -181,15 +208,15 @@ LIMIT $3 OFFSET $4
           <h1 class="hero-title">SiftQuery</h1>
           <p class="hero-statement">
             {isZh ? (
-              <>声明查询模型。<br />让 Rust 处理查询 SQL。</>
+              <>传入简单查询参数。<br />自动生成安全 SQL、分页与汇总。</>
             ) : (
-              <>Declare your query model.<br />Let Rust handle the SQL.</>
+              <>Pass simple query params.<br />Auto-generate safe SQL, paging &amp; summaries.</>
             )}
           </p>
           <p class="hero-desc">
             {isZh
-              ? 'Rust 与 SQLx 的类型化只读查询库。校验字段、运算符和预算，强制应用服务端权限范围，在三个数据库后端上执行参数化 SQL。'
-              : 'A typed, read-only query library for Rust and SQLx. Validate fields, operators and budgets, enforce server-owned scopes, and execute parameterized SQL across three database backends.'}
+              ? '告别为每个列表接口手写 if/else 拼接 SQL。只需用 #[derive(SearchEntity)] 声明一次实体，前端传入 ?name=Alice&name-op=sw&age=18&age=30&age-op=bt&size=20 这类简单条件，SiftQuery 自动校验白名单、注入租户权限，并生成参数化 SQL 与分页结果。'
+              : 'Stop hand-writing if/else SQL for every list API. Declare your entity once with #[derive(SearchEntity)], accept simple URL params like ?name=Alice&name-op=sw&age=18&age=30&age-op=bt&size=20, and SiftQuery validates whitelists, enforces tenant scopes, and auto-generates parameterized SQL, paging and summaries.'}
           </p>
           <div class="hero-actions">
             <BracketLink href={startHref}>
@@ -233,40 +260,40 @@ LIMIT $3 OFFSET $4
 
           <div class="demo-panel" data-demo-panel="filter">
             <div class="pipe-step">
-              <div class="pipe-label"><span class="pipe-badge">01 HTTP INTENT</span><code>GET /users</code></div>
-              <div class="pipe-code">?name=A&amp;name-op=sw&amp;sort=id:asc&amp;size=10</div>
+              <div class="pipe-label"><span class="pipe-badge">{isZh ? '01 前端传入简单条件' : '01 SIMPLE QUERY PARAMS'}</span><code>GET /users</code></div>
+              <div class="pipe-code">?name=Alice&amp;name-op=sw&amp;age=18&amp;age=30&amp;age-op=bt&amp;sort=id:desc&amp;size=20</div>
             </div>
             <div class="pipe-step">
-              <div class="pipe-label"><span class="pipe-badge ok">02 CONTRACT CHECK</span><code>SearchEntity::User</code></div>
+              <div class="pipe-label"><span class="pipe-badge ok">{isZh ? '02 自动校验白名单与预算' : '02 AUTO-VALIDATED'}</span><code>SearchEntity::User</code></div>
               <div class="pipe-checks">
-                <span><CheckCircle2 size={13} /> field: name</span>
-                <span><CheckCircle2 size={13} /> op: StartWith</span>
+                <span><CheckCircle2 size={13} /> name: StartWith</span>
+                <span><CheckCircle2 size={13} /> age: Between</span>
                 <span><CheckCircle2 size={13} /> size ≤ 100</span>
               </div>
             </div>
             <div class="pipe-step pipe-sql">
-              <div class="pipe-label"><span class="pipe-badge info">03 BOUND SQL</span><code>PostgreSQL / MySQL / SQLite</code></div>
-              <pre><code>SELECT "id", "name" FROM "users"
-WHERE ("name" LIKE $1 ESCAPE '\')
-ORDER BY "id" ASC LIMIT $2 OFFSET $3
--- $1 = "A%", $2 = 10, $3 = 0</code></pre>
+              <div class="pipe-label"><span class="pipe-badge info">{isZh ? '03 自动生成参数化 SQL' : '03 AUTO-GENERATED SQL'}</span><code>PostgreSQL / MySQL / SQLite</code></div>
+              <pre><code>SELECT "id", "name", "age" FROM "users"
+WHERE ("name" LIKE $1 ESCAPE '\') AND ("age" BETWEEN $2 AND $3)
+ORDER BY "id" DESC LIMIT $4 OFFSET $5
+-- $1 = "Alice%", $2 = 18, $3 = 30, $4 = 20, $5 = 0</code></pre>
             </div>
           </div>
 
           <div class="demo-panel" data-demo-panel="scope" hidden>
             <div class="pipe-step">
-              <div class="pipe-label"><span class="pipe-badge">01 UNTRUSTED INPUT</span><code>GET /orders</code></div>
-              <div class="pipe-code">?status=paid&amp;tenant_id=999 <em class="rejected-tag">ignored</em></div>
+              <div class="pipe-label"><span class="pipe-badge">{isZh ? '01 不可信外部请求' : '01 UNTRUSTED INPUT'}</span><code>GET /orders</code></div>
+              <div class="pipe-code">?status=paid&amp;tenant_id=999 <em class="rejected-tag">{isZh ? '自动忽略' : 'ignored'}</em></div>
             </div>
             <div class="pipe-step">
-              <div class="pipe-label"><span class="pipe-badge ok">02 SERVER SCOPE</span><code>auth.tenant_id = 42</code></div>
+              <div class="pipe-label"><span class="pipe-badge ok">{isZh ? '02 自动注入服务端租户权限' : '02 SERVER SCOPE'}</span><code>auth.tenant_id = 42</code></div>
               <div class="pipe-checks">
                 <span><CheckCircle2 size={13} /> tenant_id pinned</span>
                 <span><CheckCircle2 size={13} /> field access policy</span>
               </div>
             </div>
             <div class="pipe-step pipe-sql">
-              <div class="pipe-label"><span class="pipe-badge info">03 ENFORCED SQL</span><code>Parameterized</code></div>
+              <div class="pipe-label"><span class="pipe-badge info">{isZh ? '03 自动生成隔离 SQL' : '03 ENFORCED SQL'}</span><code>Parameterized</code></div>
               <pre><code>SELECT "id", "status", "total_cents"
 FROM "orders"
 WHERE ("tenant_id" = $1) AND ("status" = $2)
@@ -276,18 +303,18 @@ WHERE ("tenant_id" = $1) AND ("status" = $2)
 
           <div class="demo-panel" data-demo-panel="cursor" hidden>
             <div class="pipe-step">
-              <div class="pipe-label"><span class="pipe-badge">01 CURSOR REQUEST</span><code>GET /users</code></div>
+              <div class="pipe-label"><span class="pipe-badge">{isZh ? '01 传入游标参数' : '01 CURSOR REQUEST'}</span><code>GET /users</code></div>
               <div class="pipe-code">?cursor=eyJvcmRlciI6ImlkOmFzYyIsInYiOlsxMl19&amp;size=20</div>
             </div>
             <div class="pipe-step">
-              <div class="pipe-label"><span class="pipe-badge ok">02 HMAC-SHA256</span><code>Verified &amp; Shape-Matched</code></div>
+              <div class="pipe-label"><span class="pipe-badge ok">{isZh ? '02 自动验签与形态校验' : '02 HMAC-SHA256'}</span><code>Verified &amp; Shape-Matched</code></div>
               <div class="pipe-checks">
                 <span><CheckCircle2 size={13} /> signature ok</span>
                 <span><CheckCircle2 size={13} /> stable_order: id:asc</span>
               </div>
             </div>
             <div class="pipe-step pipe-sql">
-              <div class="pipe-label"><span class="pipe-badge info">03 KEYSET SEEK</span><code>O(log N) Index Scan</code></div>
+              <div class="pipe-label"><span class="pipe-badge info">{isZh ? '03 自动生成 Keyset 分页 SQL' : '03 KEYSET SEEK'}</span><code>O(log N) Index Scan</code></div>
               <pre><code>SELECT "id", "name" FROM "users"
 WHERE ("id" &gt; $1)
 ORDER BY "id" ASC LIMIT $2
@@ -302,21 +329,40 @@ ORDER BY "id" ASC LIMIT $2
       <div class="section-inner">
         <div class="section-header split">
           <div>
-            <p class="eyebrow">{isZh ? '01 / 查询模型' : '01 / The query model'}</p>
+            <p class="eyebrow">{isZh ? '01 / 简单条件 → 自动生成 SQL' : '01 / Simple params → Auto-generated SQL'}</p>
             <h2>
               {isZh ? (
-                <>声明查询边界。<br />接收查询意图。</>
+                <>不再手写 if/else 拼 SQL。<br />简单条件进，安全 SQL 出。</>
               ) : (
-                <>Describe the boundary.<br />Accept query intent.</>
+                <>No more hand-written if/else SQL.<br />Simple params in, safe SQL out.</>
               )}
             </h2>
           </div>
           <p class="section-lede">
             {isZh
-              ? '一份实体合同连接参数解析、查询计划和 SQL 渲染。字段与运算符由应用声明，查询值来自请求。'
-              : 'One entity contract connects parameter parsing, query planning and SQL rendering. Fields and operators come from your application; values come from the request.'}
+              ? '前端只需按约定传入字段与运算符参数，SiftQuery 自动完成白名单校验、SQL 组装、参数绑定、分页与聚合计算，零 SQL 注入风险。'
+              : 'Pass field values and operators in the URL or RPC payload. SiftQuery automatically validates whitelists, generates parameterized SQL, and executes paging and summaries with zero SQL injection risk.'}
           </p>
         </div>
+
+        <div class="param-map" aria-label={isZh ? '查询参数与自动生成 SQL 对照' : 'Query parameter to SQL mapping'}>
+          <div class="param-map-head">
+            <span>{isZh ? '查询场景' : 'Use case'}</span>
+            <span>{isZh ? '只需传入简单条件' : 'Simple query params'}</span>
+            <span>{isZh ? '自动生成参数化 SQL 与绑定值' : 'Auto-generated SQL & binds'}</span>
+          </div>
+          {paramExamples.map(ex => (
+            <div class="param-map-row">
+              <div class="param-map-label">{ex.label}</div>
+              <div class="param-map-in"><code>{ex.param}</code></div>
+              <div class="param-map-out">
+                <code>{ex.sql}</code>
+                <small>{ex.bind}</small>
+              </div>
+            </div>
+          ))}
+        </div>
+
         <div class="bento-grid">
           {capabilities.map(({icon: Icon, ...item}, i) => (
             <article class="bento-card">
@@ -336,12 +382,12 @@ ORDER BY "id" ASC LIMIT $2
     <section class="home-section section-tinted">
       <div class="section-inner spec-grid">
         <div class="section-header">
-          <p class="eyebrow">{isZh ? '02 / 从实体到查询合同' : '02 / Entity to query contract'}</p>
+          <p class="eyebrow">{isZh ? '02 / 一个结构体，完整列表接口' : '02 / One struct, a complete list API'}</p>
           <h2>
             {isZh ? (
-              <>简洁的声明。<br />明确的查询合同。</>
+              <>只写一个结构体。<br />自动获得筛选、排序与分页。</>
             ) : (
-              <>A small declaration.<br />An explicit contract.</>
+              <>Write one struct.<br />Get filtering, sorting &amp; paging.</>
             )}
           </h2>
           <p class="section-lede">

@@ -29,10 +29,10 @@ export const githubRepo = 'https://github.com/wsafight/sift-query';
 
 export const pagesMeta = {
   home: {
-    title: {en: 'SiftQuery - typed queries for Rust and SQLx', zh: 'SiftQuery - Rust 与 SQLx 的类型化查询库'},
+    title: {en: 'SiftQuery - Auto-generate safe SQL from simple query params for Rust & SQLx', zh: 'SiftQuery - 传入简单查询条件，自动生成安全 SQL 的 Rust/SQLx 查询库'},
     description: {
-      en: 'Declare your query model once. SiftQuery validates parameters and runs bounded, parameterized queries on PostgreSQL, MySQL/MariaDB and SQLite.',
-      zh: '声明查询模型，校验请求参数，在 PostgreSQL、MySQL/MariaDB 与 SQLite 上执行有预算的参数化查询。',
+      en: 'Stop hand-writing if/else SQL for list APIs. Declare your entity once, pass simple URL query params, and SiftQuery auto-generates parameterized SQL, pagination and summaries for PostgreSQL, MySQL/MariaDB and SQLite.',
+      zh: '告别为列表接口手写 if/else 拼接 SQL。声明一次查询实体，传入简单 URL 查询条件，自动生成参数化 SQL、分页与统计汇总，支持 PostgreSQL、MySQL/MariaDB 与 SQLite。',
     },
   },
   docs: {

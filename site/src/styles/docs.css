@@ -142,7 +142,7 @@
   line-height: 1.8;
   overflow-wrap: break-word;
 }
-.prose.i18n-zh { line-height: 1.92; }
+html[data-lang='zh'] .prose { line-height: 1.92; }
 .prose :is(p, ul, ol, h2, h3, h4, blockquote) { max-width: 72ch; }
 .prose :is(h2, h3, h4) {
   scroll-margin-top: calc(var(--header-height) + 28px);

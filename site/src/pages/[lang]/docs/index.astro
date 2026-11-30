@@ -1,0 +1,63 @@
+---
+import ArrowRight from '@lucide/astro/icons/arrow-right';
+import {getCollection} from 'astro:content';
+import Base from '../../../layouts/Base.astro';
+import DocSidebar from '../../../components/DocSidebar.astro';
+import {groupedPages, href, pages} from '../../../catalog';
+import {langs, pagesMeta, ui, type Lang} from '../../../i18n';
+import '../../../styles/docs.css';
+
+export async function getStaticPaths() {
+  const docsEn = await getCollection('docsEn');
+  const docsZh = await getCollection('docsZh');
+  for (const page of pages) {
+    if (!docsEn.some(entry => entry.id === page.slug) || !docsZh.some(entry => entry.id === page.slug)) {
+      throw new Error(`Missing documentation entry for ${page.source}`);
+    }
+  }
+  return langs.map(lang => ({params: {lang}}));
+}
+
+const lang = Astro.params.lang as Lang;
+const isZh = lang === 'zh';
+const text = ui[lang];
+---
+<Base lang={lang} path="docs" title={pagesMeta.docs.title[lang]} description={pagesMeta.docs.description[lang]}>
+  <main id="main-content" class="docs-shell docs-index-shell" data-pagefind-ignore>
+    <div class="docs-chrome">
+      <DocSidebar lang={lang} />
+    </div>
+    <article class="docs-main">
+      <div class="docs-hero">
+        <p class="docs-kicker">SiftQuery / {text.docs}</p>
+        <h1>{isZh ? '从第一个查询，到生产接入' : 'From your first query to production'}</h1>
+        <p class="docs-lead">
+          {isZh
+            ? '先运行一个查询，再按主题阅读查询语义、数据库能力和生产合同。中文收录完整规范，英文提供对应的精简指南。'
+            : 'Start with a runnable example, then explore query semantics, backend capabilities and production contracts. English reference pages are concise guides; Chinese pages include the full specifications.'}
+        </p>
+      </div>
+      <div class="docs-index">
+        {groupedPages.map(group => (
+          <section class="docs-index-section">
+            <div class="docs-index-head">
+              <span class="docs-index-num">{group.number}</span>
+              <h2>{group.label[lang]}</h2>
+            </div>
+            <div class="docs-index-cards">
+              {group.pages.map(page => (
+                <a class="docs-index-card" href={href(lang, page.slug)}>
+                  <div class="docs-index-card-top">
+                    <strong>{page.title[lang]}</strong>
+                    <ArrowRight size={14} class="docs-index-arrow" aria-hidden="true" />
+                  </div>
+                  <p>{page.description[lang]}</p>
+                </a>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </article>
+  </main>
+</Base>

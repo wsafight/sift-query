@@ -1,12 +1,13 @@
 import {groups, pages} from '../scripts/catalog.mjs';
 import {siteVersion} from '../.generated/version';
+import type {Lang} from './i18n';
 
 export {groups, pages, siteVersion};
 export type DocGroup = (typeof groups)[number];
 export type DocPage = (typeof pages)[number];
 
-export const href = (slug = '') =>
-  `${import.meta.env.BASE_URL.replace(/\/$/, '')}/${slug}${slug ? '/' : ''}`;
+export const href = (lang: Lang, slug = '') =>
+  `${import.meta.env.BASE_URL.replace(/\/$/, '')}/${lang}/${slug ? `${slug}/` : ''}`;
 
 export const groupedPages = groups.map(group => ({
   ...group,

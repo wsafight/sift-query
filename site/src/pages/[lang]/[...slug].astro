@@ -1,0 +1,84 @@
+---
+import ArrowLeft from '@lucide/astro/icons/arrow-left';
+import ArrowRight from '@lucide/astro/icons/arrow-right';
+import FileText from '@lucide/astro/icons/file-text';
+import {getCollection, render, type CollectionEntry} from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import DocSidebar from '../../components/DocSidebar.astro';
+import TableOfContents from '../../components/TableOfContents.astro';
+import {groups, href, neighbors, pages, type DocPage} from '../../catalog';
+import {ui, type Lang} from '../../i18n';
+import '../../styles/docs.css';
+
+export async function getStaticPaths() {
+  const docsEn = await getCollection('docsEn');
+  const docsZh = await getCollection('docsZh');
+  return pages.flatMap(page => {
+    const entryEn = docsEn.find(item => item.id === page.slug);
+    const entryZh = docsZh.find(item => item.id === page.slug);
+    if (!entryEn || !entryZh) throw new Error(`Missing documentation entry for ${page.source}`);
+    return [
+      {params: {lang: 'en', slug: page.slug}, props: {lang: 'en' as Lang, page, entry: entryEn}},
+      {params: {lang: 'zh', slug: page.slug}, props: {lang: 'zh' as Lang, page, entry: entryZh}},
+    ];
+  });
+}
+
+interface Props {
+  lang: Lang;
+  page: DocPage;
+  entry: CollectionEntry<'docsEn'> | CollectionEntry<'docsZh'>;
+}
+const {lang, page, entry} = Astro.props;
+const isZh = lang === 'zh';
+const text = ui[lang];
+const {Content, headings} = await render(entry);
+const group = groups.find(item => item.id === page.group);
+const {previous, next} = neighbors(page.slug);
+const sourceFile = isZh ? (page.translation || page.source) : page.source;
+const sourceHref = `${import.meta.env.BASE_URL}source/${sourceFile}`;
+const hasToc = headings.some(heading => heading.depth === 2 || heading.depth === 3);
+---
+<Base lang={lang} path={page.slug} title={`${page.title[lang]} - SiftQuery`} description={page.description[lang]}>
+  <main id="main-content" class="docs-shell">
+    <div class="docs-chrome">
+      <DocSidebar lang={lang} current={page.slug} />
+      {hasToc && (
+        <div class="docs-toc-stack">
+          <details class="docs-outline">
+            <summary>{text.toc}</summary>
+            <TableOfContents headings={headings} lang={lang} />
+          </details>
+        </div>
+      )}
+    </div>
+    <article class="docs-main" data-pagefind-body data-pagefind-meta={`title:${page.title[lang]}`}>
+      <header class="docs-article-header">
+        <p class="docs-kicker">{group?.number} / {group?.label[lang]}</p>
+        <h1>{page.title[lang]}</h1>
+        <p class="docs-lead">{page.description[lang]}</p>
+        <div class="docs-meta-row">
+          <a class="docs-source" href={sourceHref}>
+            <FileText size={13} aria-hidden="true" />
+            {isZh ? `查看原文 · ${sourceFile}` : `View source · ${sourceFile}`}
+          </a>
+        </div>
+      </header>
+      <div class="prose"><Content /></div>
+      <nav class="docs-pager" aria-label={text.pager}>
+        {previous ? (
+          <a class="pager-card pager-prev" href={href(lang, previous.slug)}>
+            <span class="pager-dir"><ArrowLeft size={13} aria-hidden="true" /> {text.previous}</span>
+            <strong>{previous.title[lang]}</strong>
+          </a>
+        ) : <span class="pager-spacer"></span>}
+        {next ? (
+          <a class="pager-card pager-next" href={href(lang, next.slug)}>
+            <span class="pager-dir">{text.next} <ArrowRight size={13} aria-hidden="true" /></span>
+            <strong>{next.title[lang]}</strong>
+          </a>
+        ) : <span class="pager-spacer"></span>}
+      </nav>
+    </article>
+  </main>
+</Base>

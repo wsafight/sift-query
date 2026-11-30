@@ -22,10 +22,6 @@
   --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-.i18n-zh { display: none !important; }
-html[data-lang='zh'] .i18n-zh { display: revert !important; }
-html[data-lang='zh'] .i18n-en { display: none !important; }
-
 html[data-theme='dark'] {
   color-scheme: dark;
   --bg: #090b10;
@@ -350,6 +346,8 @@ html[data-theme='light'] .icon-moon { display: none; }
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
+  color: inherit;
+  text-decoration: none;
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;

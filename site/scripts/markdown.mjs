@@ -19,12 +19,12 @@ export function resolveLink(url, file) {
   const target = path.relative(root, path.resolve(path.dirname(file), decodeURI(relative))).split(path.sep).join('/');
   if (target.startsWith('..') || path.isAbsolute(target)) throw new Error(`Link escapes repository: ${url}`);
   const base = deployment().base.replace(/\/$/, '');
-  if (target === 'docs/README.md') return `${base}/docs/?lang=zh`;
+  if (target === 'docs/README.md') return `${base}/zh/docs/`;
   const page = pageBySource.get(target);
   if (page) {
     const lang = page.translation === target ? 'zh' : 'en';
-    const suffix = hash ? `#${lang === 'zh' ? 'zh-' : ''}${hash}` : '';
-    return `${base}/${page.slug}/?lang=${lang}${suffix}`;
+    const suffix = hash ? `#${hash}` : '';
+    return `${base}/${lang}/${page.slug}/${suffix}`;
   }
   const beanDocs = 'reference/bean-searcher-dev/bean-searcher-doc/docs/zh/';
   if (target.startsWith(beanDocs)) {

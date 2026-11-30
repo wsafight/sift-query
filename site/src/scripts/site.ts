@@ -1,5 +1,5 @@
 import {href, pages} from '../catalog';
-import {langFromStorage, ui, type Lang} from '../i18n';
+import {ui, type Lang} from '../i18n';
 
 const header = document.querySelector<HTMLElement>('#site-header');
 const menu = document.querySelector<HTMLElement>('#mobile-menu');
@@ -9,58 +9,20 @@ const searchInput = document.querySelector<HTMLInputElement>('[data-search-input
 const results = document.querySelector<HTMLElement>('[data-search-results]');
 const empty = document.querySelector<HTMLElement>('[data-search-empty]');
 
-type SearchItem = {title: {en: string; zh: string}; description: {en: string; zh: string}; url: string};
+const lang: Lang = document.documentElement.dataset.lang === 'zh' ? 'zh' : 'en';
+const text = ui[lang];
+
+type SearchItem = {title: string; description: string; url: string};
 type Pagefind = {init(): Promise<void>; search(query: string): Promise<{results: Array<{data(): Promise<{url: string; meta: {title?: string}; excerpt?: string}>}>}>};
-const catalog: SearchItem[] = pages.map(page => ({title: page.title, description: page.description, url: href(page.slug)}));
-type PagefindModule = {createInstance(): Pagefind};
-const searchIndexes = new Map<Lang, Promise<Pagefind | undefined>>();
-let pagefindModule: Promise<PagefindModule> | undefined;
+const catalog: SearchItem[] = pages.map(page => ({
+  title: page.title[lang],
+  description: page.description[lang],
+  url: href(lang, page.slug),
+}));
+let searchIndex: Promise<Pagefind | undefined> | undefined;
 let lastScroll = window.scrollY;
 let searchRevision = 0;
 let selectedSearchIndex = -1;
-let tocObserver: IntersectionObserver | undefined;
-
-function currentLang(): Lang {
-  return langFromStorage(document.documentElement.dataset.lang || localStorage.getItem('siftquery-lang'));
-}
-
-function copy(lang = currentLang()) { return ui[lang]; }
-
-function applyLang(lang: Lang, persist = true) {
-  const root = document.documentElement;
-  root.dataset.lang = lang;
-  root.lang = lang === 'zh' ? 'zh-CN' : 'en';
-  if (persist) {
-    localStorage.setItem('siftquery-lang', lang);
-    const url = new URL(location.href);
-    if (lang === 'zh') url.searchParams.set('lang', 'zh');
-    else url.searchParams.delete('lang');
-    history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-  }
-  const text = ui[lang];
-  const title = root.getAttribute(lang === 'zh' ? 'data-title-zh' : 'data-title-en');
-  const description = root.getAttribute(lang === 'zh' ? 'data-desc-zh' : 'data-desc-en');
-  if (title) document.title = title;
-  const meta = document.querySelector('meta[name="description"]');
-  if (meta && description) meta.setAttribute('content', description);
-  document.querySelectorAll<HTMLElement>('[data-i18n-aria]').forEach(node => {
-    const key = node.dataset.i18nAria as keyof typeof text | undefined;
-    if (key && text[key]) node.setAttribute('aria-label', text[key]);
-  });
-  document.querySelectorAll<HTMLInputElement>('[data-i18n-placeholder]').forEach(node => {
-    const key = node.dataset.i18nPlaceholder as keyof typeof text | undefined;
-    if (key && text[key]) node.setAttribute('placeholder', text[key]);
-  });
-  if (menuToggle && !menu?.classList.contains('is-open')) menuToggle.setAttribute('aria-label', text.menuOpen);
-  document.querySelectorAll<HTMLButtonElement>('.copy-code').forEach(button => {
-    if (button.dataset.copied !== 'true') button.textContent = text.copy;
-  });
-  document.querySelectorAll<HTMLAnchorElement>('.heading-anchor').forEach(anchor => {
-    anchor.setAttribute('aria-label', text.linkHeading);
-  });
-  if (dialog?.open && searchInput?.value) void search(searchInput.value);
-  watchToc();
-}
 
 function setMenu(open: boolean) {
   if (!menu || !menuToggle) return;
@@ -68,7 +30,7 @@ function setMenu(open: boolean) {
   menu.setAttribute('aria-hidden', String(!open));
   menu.inert = !open;
   menuToggle.setAttribute('aria-expanded', String(open));
-  menuToggle.setAttribute('aria-label', open ? copy().menuClose : copy().menuOpen);
+  menuToggle.setAttribute('aria-label', open ? text.menuClose : text.menuOpen);
   header?.classList.toggle('menu-open', open);
   document.body.classList.toggle('menu-open', open);
 }
@@ -80,29 +42,24 @@ function setTheme(theme: 'light' | 'dark') {
   if (themeMeta) themeMeta.setAttribute('content', theme === 'light' ? '#fafaf9' : '#090b10');
 }
 
-async function loadPagefind(lang = currentLang()): Promise<Pagefind | undefined> {
+async function loadPagefind(): Promise<Pagefind | undefined> {
   const url = dialog?.dataset.pagefindUrl;
   if (!url) return undefined;
-  const existing = searchIndexes.get(lang);
-  if (existing) return existing;
-  const loading = (async () => {
+  if (searchIndex) return searchIndex;
+  searchIndex = (async () => {
     try {
-      // Keep one module so its worker instance IDs stay unique across languages.
-      pagefindModule ??= import(/* @vite-ignore */ url) as Promise<PagefindModule>;
       const loaded = await Promise.race([
-        pagefindModule,
+        import(/* @vite-ignore */ url) as Promise<Pagefind>,
         new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('Search index timeout')), 1500)),
       ]);
-      if (currentLang() !== lang) return undefined;
-      const index = loaded.createInstance();
-      await index.init();
-      return index;
-    } catch { pagefindModule = undefined; return undefined; }
+      await loaded.init();
+      return loaded;
+    } catch {
+      searchIndex = undefined;
+      return undefined;
+    }
   })();
-  searchIndexes.set(lang, loading);
-  const result = await loading;
-  if (!result) searchIndexes.delete(lang);
-  return result;
+  return searchIndex;
 }
 
 function updateSearchSelection(index: number) {
@@ -126,12 +83,10 @@ function renderItems(items: SearchItem[]) {
     const link = document.createElement('a');
     const title = document.createElement('strong');
     const excerpt = document.createElement('small');
-    const lang = currentLang();
     const url = new URL(item.url, location.href);
-    url.searchParams.set('lang', lang);
     link.href = `${url.pathname}${url.search}${url.hash}`;
-    title.textContent = item.title[lang];
-    excerpt.textContent = item.description[lang];
+    title.textContent = item.title;
+    excerpt.textContent = item.description;
     link.append(title, excerpt);
     results.append(link);
   }
@@ -154,8 +109,8 @@ async function search(query: string) {
         const localized = catalog.find(item => new URL(item.url, location.href).pathname.replace(/\/$/, '') === pathname);
         const excerpt = data.excerpt?.replace(/<[^>]+>/g, '').replace(/(\p{Script=Han})\s+(?=\p{Script=Han})/gu, '$1') || '';
         return {
-          title: localized?.title ?? {en: data.meta.title || data.url, zh: data.meta.title || data.url},
-          description: {en: excerpt || localized?.description.en || '', zh: excerpt || localized?.description.zh || ''},
+          title: localized?.title ?? (data.meta.title || data.url),
+          description: excerpt || localized?.description || '',
           url: data.url,
         };
       }));
@@ -163,7 +118,7 @@ async function search(query: string) {
       if (items.length) { renderItems(items); return; }
     }
     const lower = value.toLowerCase();
-    const items = catalog.filter(item => `${item.title.en} ${item.title.zh} ${item.description.en} ${item.description.zh}`.toLowerCase().includes(lower));
+    const items = catalog.filter(item => `${item.title} ${item.description}`.toLowerCase().includes(lower));
     if (revision === searchRevision) renderItems(items);
   } finally {
     if (revision === searchRevision) searchInput?.removeAttribute('aria-busy');
@@ -182,8 +137,6 @@ window.addEventListener('scroll', () => {
 menuToggle?.addEventListener('click', () => setMenu(!menu?.classList.contains('is-open')));
 menu?.querySelectorAll('a').forEach(link => link.addEventListener('click', () => setMenu(false)));
 document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach(button => button.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark')));
-document.querySelectorAll<HTMLButtonElement>('[data-lang-toggle]').forEach(button => button.addEventListener('click', () => applyLang(currentLang() === 'zh' ? 'en' : 'zh')));
-applyLang(currentLang(), false);
 
 document.querySelectorAll<HTMLButtonElement>('[data-search-open]').forEach(button => button.addEventListener('click', () => {
   dialog?.showModal();
@@ -230,13 +183,13 @@ document.querySelectorAll<HTMLElement>('.prose pre').forEach(block => {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'copy-code';
-  button.textContent = copy().copy;
+  button.textContent = text.copy;
   button.addEventListener('click', async () => {
     const code = block.querySelector('code')?.textContent || block.textContent || '';
     await navigator.clipboard.writeText(code);
     button.dataset.copied = 'true';
-    button.textContent = copy().copied;
-    window.setTimeout(() => { delete button.dataset.copied; button.textContent = copy().copy; }, 1600);
+    button.textContent = text.copied;
+    window.setTimeout(() => { delete button.dataset.copied; button.textContent = text.copy; }, 1600);
   });
   block.append(button);
 });
@@ -246,8 +199,7 @@ document.querySelectorAll<HTMLElement>('.prose :is(h2,h3,h4)[id]').forEach(headi
   const anchor = document.createElement('a');
   anchor.className = 'heading-anchor';
   anchor.href = `#${heading.id}`;
-  anchor.dataset.i18nAria = 'linkHeading';
-  anchor.setAttribute('aria-label', copy().linkHeading);
+  anchor.setAttribute('aria-label', text.linkHeading);
   heading.append(anchor);
 });
 
@@ -275,9 +227,7 @@ document.querySelectorAll<HTMLAnchorElement>('.docs-toc a').forEach(link => {
 });
 
 function watchToc() {
-  tocObserver?.disconnect();
-  const lang = currentLang();
-  const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>(`.docs-toc.i18n-${lang} a`));
+  const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.docs-toc a'));
   if (!tocLinks.length) return;
   const pairs = tocLinks.map(link => {
     const id = decodeURIComponent(link.getAttribute('href')?.slice(1) || '');
@@ -288,12 +238,12 @@ function watchToc() {
     tocLinks.forEach(link => link.classList.toggle('is-active', link === active));
   };
   mark(pairs[0].link);
-  tocObserver = new IntersectionObserver(entries => {
+  const observer = new IntersectionObserver(entries => {
     const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
     const hit = visible[0] && pairs.find(item => item.target === visible[0].target);
     if (hit) mark(hit.link);
   }, {rootMargin: '-96px 0px -70% 0px'});
-  pairs.forEach(item => tocObserver?.observe(item.target));
+  pairs.forEach(item => observer.observe(item.target));
 }
 watchToc();
 
@@ -367,12 +317,12 @@ wireTabs('[data-preview]', 'data-preview-tab', 'data-preview-view', 'active');
 // Inline copy buttons (install bar & workbench)
 document.querySelectorAll<HTMLButtonElement>('[data-copy-text]').forEach(button => {
   button.addEventListener('click', async () => {
-    const text = button.dataset.copyText;
-    if (!text) return;
-    await navigator.clipboard.writeText(text);
+    const textToCopy = button.dataset.copyText;
+    if (!textToCopy) return;
+    await navigator.clipboard.writeText(textToCopy);
     const original = button.innerHTML;
     button.dataset.copied = 'true';
-    button.textContent = copy().copied;
+    button.textContent = text.copied;
     window.setTimeout(() => {
       delete button.dataset.copied;
       button.innerHTML = original;

@@ -61,21 +61,23 @@ impl PgSiftQuery {
             let rows = match result {
                 Ok(rows) => rows,
                 Err(error) => {
-                    finish_statement::<()>(connection, Err(error), TimeoutStage::ClusterQuery)
-                        .await?;
-                    unreachable!()
+                    return Err(crate::execution::io::fail_statement(
+                        connection,
+                        error,
+                        TimeoutStage::ClusterQuery,
+                    )
+                    .await);
                 }
             };
             match decode_facet_rows(&rows, field, value_type) {
                 Ok(facet) => output.push(facet),
                 Err(error) => {
-                    crate::execution::io::finish_statement_err::<()>(
+                    return Err(crate::execution::io::fail_statement_err(
                         connection,
-                        Err(error),
+                        error,
                         TimeoutStage::ClusterQuery,
                     )
-                    .await?;
-                    unreachable!()
+                    .await);
                 }
             }
         }

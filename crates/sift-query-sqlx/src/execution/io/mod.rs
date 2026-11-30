@@ -415,6 +415,25 @@ pub(crate) async fn finish_statement_err<T>(
     }
 }
 
+pub(crate) async fn fail_statement(
+    connection: PoolConnection<Postgres>,
+    error: sqlx::Error,
+    stage: TimeoutStage,
+) -> PgSearchError {
+    fail_statement_err(connection, external_sql_error(error, stage), stage).await
+}
+
+pub(crate) async fn fail_statement_err(
+    connection: PoolConnection<Postgres>,
+    error: PgSearchError,
+    stage: TimeoutStage,
+) -> PgSearchError {
+    match finish_statement_err::<()>(connection, Err(error), stage).await {
+        Ok(_) => PgSearchError::Timeout(stage),
+        Err(error) => error,
+    }
+}
+
 pub(crate) fn map_sql_error(error: sqlx::Error, stage: TimeoutStage) -> PgSearchError {
     external_sql_error(error, stage)
 }

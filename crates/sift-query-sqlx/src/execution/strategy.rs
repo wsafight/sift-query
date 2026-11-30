@@ -128,13 +128,12 @@ impl PgSiftQuery {
                         match result {
                             Ok(rows) => (connection, rows),
                             Err(error) => {
-                                finish_statement_err::<()>(
+                                return Err(crate::execution::io::fail_statement_err(
                                     connection,
-                                    Err(error),
+                                    error,
                                     TimeoutStage::ListQuery,
                                 )
-                                .await?;
-                                unreachable!()
+                                .await);
                             }
                         }
                     }
@@ -147,12 +146,17 @@ impl PgSiftQuery {
                         .await?;
                 Ok(Page::new(data, total_count, summaries, None))
             }
-            ExecutionStrategy::ParallelBestEffort if list.is_some() => {
+            ExecutionStrategy::ParallelBestEffort => {
+                let Some(list) = list else {
+                    let connection = self.acquire(deadline).await?;
+                    let (_, (total_count, summaries)) =
+                        fetch_cluster(connection, cluster, options, E::META, deadline).await?;
+                    return Ok(Page::new(Vec::new(), total_count, summaries, None));
+                };
                 let permit = timeout_at(deadline, self.parallel_gate.acquire())
                     .await
                     .map_err(|_| PgSearchError::Timeout(TimeoutStage::PoolAcquire))?
                     .map_err(|_| PgSearchError::ParallelGateClosed)?;
-                let list = list.expect("checked above");
                 let list_future = async {
                     let mut connection = self.acquire(deadline).await?;
                     // If the sibling branch fails first, try_join cancels this
@@ -180,12 +184,6 @@ impl PgSiftQuery {
                 drop(permit);
                 let (data, (total_count, summaries)) = result?;
                 Ok(Page::new(data, total_count, summaries, None))
-            }
-            ExecutionStrategy::ParallelBestEffort => {
-                let connection = self.acquire(deadline).await?;
-                let (_, (total_count, summaries)) =
-                    fetch_cluster(connection, cluster, options, E::META, deadline).await?;
-                Ok(Page::new(Vec::new(), total_count, summaries, None))
             }
             ExecutionStrategy::Snapshot(isolation) => {
                 let mut connection = self.acquire(deadline).await?;

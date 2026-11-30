@@ -76,9 +76,12 @@ impl PgSiftQuery {
         let list = match explain_stage_on(&mut connection, "list", list, deadline).await {
             Ok(Ok(stage)) => stage,
             Ok(Err(error)) => {
-                finish_statement::<()>(connection, Err(error), TimeoutStage::SchemaValidation)
-                    .await?;
-                unreachable!()
+                return Err(crate::execution::io::fail_statement(
+                    connection,
+                    error,
+                    TimeoutStage::SchemaValidation,
+                )
+                .await);
             }
             Err(error) => {
                 crate::execution::io::close_hard(connection).await;

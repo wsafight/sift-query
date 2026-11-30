@@ -4,8 +4,8 @@ use sqlx::{FromRow, Postgres, Row};
 use tokio::time::{Instant, timeout_at};
 
 use crate::execution::io::{
-    PreparedPgQuery, close_hard, configure_statement_timeout, execute_cluster_raw,
-    finish_statement, finish_statement_err,
+    PreparedPgQuery, close_hard, configure_statement_timeout, execute_cluster_raw, fail_statement,
+    fail_statement_err, finish_statement, finish_statement_err,
 };
 use crate::postgres::decode::decode_map;
 use crate::{Page, PgSearchError, PgSiftQuery, RowMap, TimeoutStage};
@@ -22,57 +22,10 @@ impl PgSiftQuery {
         R: Send + Unpin + for<'row> FromRow<'row, PgRow>,
         F: FnOnce() -> Result<PreparedPgQuery, PgSearchError>,
     {
-        let connection = self.acquire(deadline).await?;
-        let connection =
-            configure_statement_timeout(connection, deadline, TimeoutStage::ListQuery).await?;
-        let (connection, rows) = match fetch_window_rows_raw(connection, window, deadline).await? {
-            (connection, Ok(rows)) => (connection, rows),
-            (connection, Err(error)) => {
-                finish_statement::<()>(connection, Err(error), TimeoutStage::ListQuery).await?;
-                unreachable!()
-            }
-        };
-        let decoded = rows
-            .first()
-            .map(|row| row.try_get::<i64, _>("sq_total_count"))
-            .transpose()
-            .and_then(|total_count| {
-                let data = rows
-                    .iter()
-                    .map(R::from_row)
-                    .collect::<Result<Vec<_>, _>>()?;
-                Ok((data, total_count))
-            });
-        let (data, total_count) = match decoded {
-            Ok((data, Some(count))) => {
-                finish_statement(connection, Ok(()), TimeoutStage::ListQuery).await?;
-                (data, count)
-            }
-            Ok((data, None)) => {
-                let fallback = match fallback() {
-                    Ok(prepared) => prepared,
-                    Err(error) => {
-                        finish_statement_err::<()>(
-                            connection,
-                            Err(error),
-                            TimeoutStage::ClusterQuery,
-                        )
-                        .await?;
-                        unreachable!()
-                    }
-                };
-                let (connection, cluster) =
-                    execute_cluster_raw::<E>(connection, fallback, None, E::META, deadline).await?;
-                let (_, (count, _)) =
-                    finish_statement_err(connection, cluster, TimeoutStage::ClusterQuery).await?;
-                (data, count)
-            }
-            Err(error) => {
-                finish_statement::<()>(connection, Err(error), TimeoutStage::ListQuery).await?;
-                unreachable!()
-            }
-        };
-        Ok(Page::new(data, total_count, Vec::new(), None))
+        self.execute_window_with::<E, R, _, _>(window, fallback, deadline, |row| {
+            R::from_row(row).map_err(PgSearchError::Sql)
+        })
+        .await
     }
 
     pub(crate) async fn execute_window_map<E: SearchEntity, F>(
@@ -85,27 +38,40 @@ impl PgSiftQuery {
     where
         F: FnOnce() -> Result<PreparedPgQuery, PgSearchError>,
     {
+        self.execute_window_with::<E, RowMap, _, _>(window, fallback, deadline, |row| {
+            decode_map(row, plan).map_err(PgSearchError::Decode)
+        })
+        .await
+    }
+
+    async fn execute_window_with<E, R, D, F>(
+        &self,
+        window: PreparedPgQuery,
+        fallback: F,
+        deadline: Instant,
+        decode: D,
+    ) -> Result<Page<R>, PgSearchError>
+    where
+        E: SearchEntity,
+        D: Fn(&PgRow) -> Result<R, PgSearchError>,
+        F: FnOnce() -> Result<PreparedPgQuery, PgSearchError>,
+    {
         let connection = self.acquire(deadline).await?;
         let connection =
             configure_statement_timeout(connection, deadline, TimeoutStage::ListQuery).await?;
         let (connection, rows) = match fetch_window_rows_raw(connection, window, deadline).await? {
             (connection, Ok(rows)) => (connection, rows),
             (connection, Err(error)) => {
-                finish_statement::<()>(connection, Err(error), TimeoutStage::ListQuery).await?;
-                unreachable!()
+                return Err(fail_statement(connection, error, TimeoutStage::ListQuery).await);
             }
         };
-        let decoded: Result<(Vec<RowMap>, Option<i64>), PgSearchError> = rows
+        let decoded = rows
             .first()
             .map(|row| row.try_get::<i64, _>("sq_total_count"))
             .transpose()
             .map_err(PgSearchError::Sql)
             .and_then(|total_count| {
-                let data = rows
-                    .iter()
-                    .map(|row| decode_map(row, plan))
-                    .collect::<Result<Vec<_>, _>>()
-                    .map_err(PgSearchError::Decode)?;
+                let data = rows.iter().map(decode).collect::<Result<Vec<_>, _>>()?;
                 Ok((data, total_count))
             });
         let (data, total_count) = match decoded {
@@ -117,13 +83,12 @@ impl PgSiftQuery {
                 let fallback = match fallback() {
                     Ok(prepared) => prepared,
                     Err(error) => {
-                        finish_statement_err::<()>(
+                        return Err(fail_statement_err(
                             connection,
-                            Err(error),
+                            error,
                             TimeoutStage::ClusterQuery,
                         )
-                        .await?;
-                        unreachable!()
+                        .await);
                     }
                 };
                 let (connection, cluster) =
@@ -133,8 +98,7 @@ impl PgSiftQuery {
                 (data, count)
             }
             Err(error) => {
-                finish_statement_err::<()>(connection, Err(error), TimeoutStage::ListQuery).await?;
-                unreachable!()
+                return Err(fail_statement_err(connection, error, TimeoutStage::ListQuery).await);
             }
         };
         Ok(Page::new(data, total_count, Vec::new(), None))

@@ -74,8 +74,12 @@ impl PgSiftQuery {
             return Err(PgSearchError::Timeout(TimeoutStage::SchemaValidation));
         };
         if let Err(error) = result {
-            finish_statement::<()>(connection, Err(error), TimeoutStage::SchemaValidation).await?;
-            unreachable!()
+            return Err(crate::execution::io::fail_statement(
+                connection,
+                error,
+                TimeoutStage::SchemaValidation,
+            )
+            .await);
         }
         let described = timeout_at(
             deadline,
